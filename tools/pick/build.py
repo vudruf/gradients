@@ -11,6 +11,30 @@ engine="\n".join([
  between("/* ---------- auto: palette ---------- */","$('genAll')"),
  between("function glassClockSafe(","[['grefr'"),
 ])
+# --- engine patches for this app (the main generator stays untouched) ---
+ENGINE_PATCHES=[
+ ("'uniform float uSoft,uSat;',","'uniform float uSoft,uSat;uniform vec4 uView;uniform float uAsp,uXOct;',"),
+ ("' for(int i=0;i<8;i++){float fi=float(i);if(fi>=oc)break;","' for(int i=0;i<11;i++){float fi=float(i);if(fi>=oc)break;"),
+ ("' vec2 uv=gl_FragCoord.xy/uRes;uv.y=1.0-uv.y;vec2 uvO=uv;',","' vec2 uv=gl_FragCoord.xy/uRes;uv.y=1.0-uv.y;uv=uView.xy+uv*uView.zw;vec2 uvO=uv;',"),
+ ("' float asp=uRes.x/uRes.y;',","' float asp=uAsp;',"),
+ ("' float oc=float(uOct),soft=uSoft,veil=0.0;',","' float oc=float(uOct)+uXOct,soft=uSoft,veil=0.0;',"),
+ ("'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ']),",
+  "'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ','uView','uAsp','uXOct']),"),
+ ("'uGDisp','uGK','uGLight'])","'uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale'])"),
+ ("return {gl:gl,draw:function(st,w,h){",
+  "return {gl:gl,draw:function(st,w,h,view){var VW=view||{x:0,y:0,w:1,h:1,fw:w,fh:h},FA=VW.fw/VW.fh,TX=st.tex||{};"),
+ ("gl.uniform2f(u.uRes,w,h);gl.uniform1i(u.uN,n);",
+  "gl.uniform2f(u.uRes,w,h);gl.uniform1i(u.uN,n);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform1f(u.uAsp,FA);"
+  "gl.uniform1f(u.uXOct,(TX.xdet||0)*3*Math.max(0,Math.min(1,Math.log2(VW.fh/700)/1.9)));"),
+ ("var ml=mediumLab(st,w/h);","var ml=mediumLab(st,FA);"),
+ ("gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);",
+  "gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform2f(u.uFull,VW.fw,VW.fh);"
+  "gl.uniform1f(u.uGSize,TX.gsize||1);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);"),
+ ("var GU=glassUniforms(st,w/h);","var GU=glassUniforms(st,FA);"),
+]
+for a,b in ENGINE_PATCHES:
+    assert engine.count(a)==1,('engine patch',a[:60],engine.count(a))
+    engine=engine.replace(a,b)
 app=open('glass_sculpt.js').read()+'\n'+open('app.js').read()
 shell=open('shell.html').read()
 import datetime,json as _j

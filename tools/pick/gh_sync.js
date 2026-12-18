@@ -22,7 +22,7 @@ function ghPut(path,obj,msg){return ensureBranch().then(function(){return ghReq(
   .then(function(cur){var body={message:msg,content:b64(JSON.stringify(obj)),branch:GH.branch};if(cur&&cur.sha)body.sha=cur.sha;
     return ghReq('PUT','/contents/'+path,body);});}
 function ghStatus(t){store.ghStatus=t;try{save();}catch(e){}var el=document.getElementById('ghSt');if(el)el.textContent=t;}
-function ghBrain(){var b=brainDoc();b.favorites=store.favorites.slice(0,40);return b;}
+function ghBrain(){var b=brainDoc(),by={};b.favorites=store.favorites.filter(function(fv){var m=favMode(fv);by[m]=(by[m]||0)+1;return by[m]<=20;});return b;}
 /* pages go up in batches of 3 (and at the end of a series), then the model state */
 function ghFlush(force){
   if(inArtifact()||!ghToken()||ghBusy)return;

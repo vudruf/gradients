@@ -18,7 +18,8 @@
 html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #app{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
 #top{display:flex;align-items:center;gap:8px;min-height:40px}
-#hdr{flex:1;font-weight:600;font-size:15px}
+#hdr{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
+#top .muted{white-space:nowrap}
 #gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
 #grid{display:grid;gap:6px;justify-content:center}
 .tile{position:relative;border-radius:10px;overflow:hidden;background:#111;touch-action:manipulation;-webkit-touch-callout:none}

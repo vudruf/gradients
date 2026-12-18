@@ -6,29 +6,34 @@ var state={fmt:'pm',auto:{clock:true}};
 
 /* --- genome: continuous genes live in [0,1] and map to ranges; categorical genes pick an option --- */
 var CONT={
-  hue:[0,360],contrast:[0.3,1],sat:[0.7,1.6],soft:[0.9,3.2],grain:[0,0.6],vig:[0,0.6],npts:[4,10],chaos:[0,1],
+  hue:[0,360],contrast:[0.3,1],sat:[0.7,1.6],soft:[0.9,4.4],grain:[0,0.6],vig:[0,0.6],npts:[4,10],chaos:[0,1],
   warp:[0.15,1],iter:[1,3.99],oct:[2,8.99],scale:[0.4,2.5],dens:[0,0.8],bands:[0,1],
   depth:[0.1,1],focus:[0,1],relief:[-1,1],irreg:[0,1],sep:[0,1],
   grefr:[0.2,1],gspec:[0.2,1],gscale:[0.6,1.6],gamt:[0,1],gthick:[0.02,0.12],gdisp:[0,1],gabs:[0,1],glight:[190,260],
   genvn:[1,6],genvw:[0.06,0.4],genvc:[0,1],genvr:[0,6.283],gfres:[0,1],gfpow:[1,5],gedge:[0,1],grim:[0,1],
   gcaus:[0,1],gcsoft:[0,1],gprof:[0,1],gtint:[0,1],gtamt:[0,0.8],gtexa:[0,1],gtexs:[0.5,2],grough:[0,1],
   gssize:[0,1],ganiso:[0,1],gshsoft:[0,1],gshtint:[0,1],
-  lspotY:[0.2,0.9],lspotS:[0.5,1.8]
+  lspotY:[0.2,0.9],lspotS:[0.5,2.6],
+  gsize:[1,3],gchroma:[0,1],mott:[0,1],mscale:[0,1],xdet:[0,1]
 };
 /* starting point for glass-rendering genes (mu, sigma) */
-var GENE_INIT={gtexa:[0.3,0.3],grough:[0.2,0.25],gtamt:[0.25,0.3],gcaus:[0.3,0.3],gfres:[0.6,0.3],gedge:[0.4,0.3],
+var GENE_INIT={gsize:[0.25,0.3],gchroma:[0.2,0.3],mott:[0.3,0.3],mscale:[0.45,0.3],xdet:[0.4,0.3],gtexa:[0.3,0.3],grough:[0.2,0.25],gtamt:[0.25,0.3],gcaus:[0.3,0.3],gfres:[0.6,0.3],gedge:[0.4,0.3],
   grim:[0.4,0.3],gprof:[0.3,0.3],gssize:[0.4,0.3],genvn:[0.4,0.3],genvw:[0.4,0.3],lspotY:[0.6,0.25],lspotS:[0.45,0.3]};
 var GLASS_KEYS={};['grefr','gspec','gscale','gamt','gthick','gdisp','gabs','glight','genvn','genvw','genvc','genvr','gfres','gfpow','gedge',
   'grim','gcaus','gcsoft','gprof','gtint','gtamt','gtexa','gtexs','grough','gssize','ganiso','gshsoft','gshtint','glass','genv','gtex'
   ].forEach(function(k){GLASS_KEYS[k]=1;});
+/* texture stage: everything that is about the surface rather than the colours and the layout */
+var TEX_KEYS={};['grain','gsize','gchroma','mott','mscale','xdet','warp','iter','oct','scale','dens','bands','depth','focus','relief','irreg','sep','flow','medium'
+  ].forEach(function(k){TEX_KEYS[k]=1;});
+function geneGroup(k){return GLASS_KEYS[k]?'glass':(TEX_KEYS[k]?'tex':'bg');}
 var CONT_LABEL={hue:'Оттенок',contrast:'Контраст палитры',sat:'Насыщенность',soft:'Резкость переходов',grain:'Зерно',vig:'Виньетка',
-  npts:'Количество точек',chaos:'Хаос композиции',warp:'Искажение потоков',iter:'Вихри',oct:'Детализация',scale:'Масштаб потоков',
+  npts:'Количество точек',chaos:'Хаос композиции',warp:'Искажение потоков',iter:'Вихри',oct:'Детализация потоков',scale:'Масштаб потоков',
   dens:'Плотность прожилок',bands:'Полосы',depth:'Глубина среды',focus:'Фокус',relief:'Рельеф глубины',irreg:'Неоднородность среды',
   sep:'Расслоение',grefr:'Преломление стекла',gspec:'Блик стекла',gscale:'Масштаб стекла',gamt:'Количество стекла',gthick:'Толщина стекла',gdisp:'Радужность стекла',gabs:'Затемнение стекла',glight:'Направление света',
   genvn:'Число полос света',genvw:'Ширина полос света',genvc:'Контраст отражений',genvr:'Поворот студии',gfres:'Сила отражения',
   gfpow:'Крутизна Френеля',gedge:'Тёмная кайма',grim:'Светлый внутренний контур',gcaus:'Каустика',gcsoft:'Мягкость каустики',
   gprof:'Профиль: круглый → плоский',gtint:'Оттенок стекла',gtamt:'Окраска толщи',gtexa:'Сила фактуры',gtexs:'Масштаб фактуры',
-  grough:'Шероховатость',gssize:'Размер блика',ganiso:'Вытянутость блика',gshsoft:'Мягкость тени',gshtint:'Цветная тень',lspotY:'Высота светлого пятна',lspotS:'Размер светлого пятна'};
+  grough:'Шероховатость',gssize:'Размер блика',ganiso:'Вытянутость блика',gshsoft:'Мягкость тени',gshtint:'Цветная тень',lspotY:'Высота светлого пятна',lspotS:'Размер светлого пятна',gsize:'Размер зерна',gchroma:'Цветность зерна',mott:'Микрорельеф',mscale:'Масштаб микрорельефа',xdet:'Мелкая деталь'};
 var CATS={harm:['mono','analog','compl','triad'],comp:['grid','wave','center','diag','top','bottom'],
   flow:['off','on'],medium:['off','on'],glass:['off','ribbons','folds','strands','waves'],
   genv:['stripes','ring','window','sky'],gtex:['smooth','ripple','flutes','hammered']};
@@ -47,7 +52,7 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:6,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:7,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -68,6 +73,30 @@ function migrate(s){
     Object.keys(VIS_FINE).forEach(function(k){if(s.probeStatus&&s.probeStatus[k]==='invisible'){
       delete s.probeStatus[k];if(s.frozen)delete s.frozen[k];if(s.invisible)delete s.invisible[k];}});
     s.v=6;}
+  if(s.v<7){
+    /* background stage closed. Sharpness and light-spot size were pinned at the top of their range: the range is wider now */
+    var OLD={soft:[0.9,3.2],lspotS:[0.5,1.8]};
+    var remapG=function(g){if(!g||!g.c)return;Object.keys(OLD).forEach(function(k){if(g.c[k]==null)return;
+      var o=OLD[k],n=CONT[k],x=o[0]+(o[1]-o[0])*g.c[k];g.c[k]=r3(clamp((x-n[0])/(n[1]-n[0]),0,1));});};
+    Object.keys(OLD).forEach(function(k){var o=OLD[k],n=CONT[k],x=o[0]+(o[1]-o[0])*D.mu[k];
+      D.mu[k]=clamp((x-n[0])/(n[1]-n[0]),0,1);D.sig[k]=D.sig[k]*(o[1]-o[0])/(n[1]-n[0]);});
+    (s.favorites||[]).forEach(function(fv){remapG(fv.g);});(s.seriesLiked||[]).forEach(remapG);
+    /* probe picks are stored as positions on the old scale too */
+    Object.keys(OLD).forEach(function(k){var o=OLD[k],n=CONT[k];((s.probeLog||{})[k]||[]).forEach(function(e){if(e.u==null)return;
+      e.u=r3(clamp((o[0]+(o[1]-o[0])*e.u-n[0])/(n[1]-n[0]),0,1));});
+      (s.pairLog||[]).forEach(function(pl){(pl.picks||[]).forEach(function(pk){if(pl.a===k)pk[0]=r3(clamp((o[0]+(o[1]-o[0])*pk[0]-n[0])/(n[1]-n[0]),0,1));
+        if(pl.b===k)pk[1]=r3(clamp((o[0]+(o[1]-o[0])*pk[1]-n[0])/(n[1]-n[0]),0,1));});});});
+    /* the unfinished background series is closed with what was picked in it */
+    if((s.page||1)>1||(s.seriesLiked||[]).length){
+      if((s.seriesLiked||[]).length)updateDist(D,s.seriesLiked);
+      (s.learnLog=s.learnLog||[]).push({series:s.series,liked:(s.seriesLiked||[]).length,D:JSON.parse(JSON.stringify(D)),t:Date.now(),note:'bg stage closed'});
+      s.series=(s.series||1)+1;s.page=1;s.seriesLiked=[];}
+    /* texture starts fresh: what thumbnails said about texture is only a starting point */
+    Object.keys(TEX_KEYS).forEach(function(k){
+      if(CONT[k])D.sig[k]=Math.max(D.sig[k],0.25);
+      if(s.frozen)delete s.frozen[k];if(s.probeStatus)delete s.probeStatus[k];if(s.invisible)delete s.invisible[k];if(s.probeLog)delete s.probeLog[k];});
+    D.p.flow=[0.5,0.5];D.p.medium=[0.5,0.5];
+    s.focus='tex';s.pageItems=null;s.probe=null;s.lastProbe='';s.pageCrop=null;s.v=7;}
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -101,7 +130,7 @@ function sampleGenome(D,explore,focus){
     if(explore){var n=p.length;p=p.map(function(q,i){return (fg&&k==='glass'&&i===0)?0:0.5*q+0.5/n;});}
     var sp=p.reduce(function(a,b){return a+b;},0);p=p.map(function(x){return x/sp;});
     g.k[k]=CATS[k][pickIdx(p)];});
-  if(focus==='bg')g.k.glass='off';
+  if(focus==='bg'||focus==='tex')g.k.glass='off';
   return g;
 }
 function V(g,k){var r=CONT[k];return r[0]+(r[1]-r[0])*g.c[k];}
@@ -114,7 +143,7 @@ function stateFromGenome(g){
     flow:{warp:g.k.flow==='on'?V(g,'warp'):0,iter:Math.floor(V(g,'iter')),oct:Math.floor(V(g,'oct')),scale:V(g,'scale'),
       dens:g.k.flow==='on'?V(g,'dens'):0,bands:V(g,'bands'),evo:rnd()*10,seed:rnd()},
     medium:{depth:g.k.medium==='on'?V(g,'depth'):0,focus:V(g,'focus'),relief:V(g,'relief'),irreg:V(g,'irreg'),sep:V(g,'sep'),vib:0.6,persp:0.4},
-    glass:glassFromGenome(g)};
+    glass:glassFromGenome(g),tex:texFromGenome(g)};
   for(var i=0;i<n;i++)state.pts.push({x:0.5,y:0.5,r:0.3,c:'#7f7f7f',a:1,lp:false,lc:false});
   applyPalette(genPalette(n,state.auto,[]));placePositions();
   state.cx=V(g,'contrast');state.hx=V(g,'hue');
@@ -122,6 +151,14 @@ function stateFromGenome(g){
   var out=state;state={fmt:store.fmt,auto:{clock:true}};
   return out;
 }
+
+/* texture params of a picture; micro-relief scale is in screen pixels, 6…150 px */
+function mscalePx(u){return 6*Math.pow(25,u);}
+function texU(g,k){return g.c[k]!=null?g.c[k]:(GENE_INIT[k]?GENE_INIT[k][0]:0.5);}
+function texFromGenome(g){var X=function(k){var r=CONT[k];return r[0]+(r[1]-r[0])*texU(g,k);};
+  return {gsize:X('gsize'),gchroma:X('gchroma'),mott:X('mott'),mscale:mscalePx(texU(g,'mscale')),xdet:X('xdet')};}
+var TEX_FIELD={gsize:1,gchroma:1,mott:1,mscale:1,xdet:1};
+function fmtOf(id){return FORMATS.filter(function(x){return x.id===id;})[0]||FORMATS[0];}
 
 /* ===== layout & single-gene edits on an existing picture ===== */
 function brightest(st){var b=null,bl=-1;st.pts.forEach(function(p){var L=Lof(p);if(L>bl){bl=L;b=p;}});return b;}
@@ -155,6 +192,7 @@ function applyGene(st,k,u){
   if(k==='hue'){setHue(st,x);return;}
   if(k==='lspotY'){placeSpot(st,x,st.spotS==null?1:st.spotS);return;}
   if(k==='lspotS'){placeSpot(st,st.spotY==null?0.6:st.spotY,x);return;}
+  if(TEX_FIELD[k]){st.tex=st.tex||{};st.tex[k]=k==='mscale'?mscalePx(u):x;return;}
   if(FLOW_GENES[k]){if(k==='iter'||k==='oct')x=Math.floor(x);
     if(k==='warp'||k==='dens'){if(st.flow.warp>0||k==='warp')st.flow[k]=x;}else st.flow[k]=x;return;}
   if(MED_GENES[k]){if(k==='depth'){st.medium.depth=x;}else st.medium[k]=x;return;}
@@ -165,14 +203,21 @@ function applyGene(st,k,u){
 var PROBE_EVERY=3;
 function modeFits(fv){
   var on=fv.st&&fv.st.glass&&fv.st.glass.on;
-  if(store.focus==='bg')return !on;
+  var tx=!!(fv.g&&fv.g.f==='tex');
+  if(store.focus==='tex')return tx;
+  if(store.focus==='bg')return !on&&!tx;
   if(store.focus==='glass')return !!on;
   return true;
 }
 function elites(){return store.favorites.filter(function(fv){return fv.st&&fv.g&&fv.g.c&&modeFits(fv);});}
 function pickParent(pool){var w=pool.map(function(_,i){return Math.exp(-i/15);}),sw=w.reduce(function(a,b){return a+b;},0),r=rnd()*sw;
   for(var i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i];}return pool[0];}
-function geneInMode(k){if(store.focus==='bg')return !GLASS_KEYS[k];if(store.focus==='glass')return !!GLASS_KEYS[k];return true;}
+function geneInMode(k){var f=store&&store.focus;if(!f||f==='both'||f==='all')return true;return geneGroup(k)===f;}
+/* which pages teach which genes: each stage learns only its own part */
+function learnsFrom(k,g){var gr=geneGroup(k),f=g.f||'all';
+  if(gr==='glass')return k==='glass'?(f!=='bg'&&f!=='tex'):(f!=='bg'&&f!=='tex'&&g.k.glass!=='off');
+  if(gr==='tex')return f==='tex'||f==='both';
+  return f!=='glass'&&f!=='tex';}
 function childOf(par,bgState){
   var g=JSON.parse(JSON.stringify(par.g));g.f=store.focus;g.d=1;delete g.x;delete g.p;
   var st=JSON.parse(JSON.stringify(par.st));st.fmt=store.fmt;st.seed=rnd();
@@ -193,6 +238,10 @@ function probeCandidates(base){
     if(MED_GENES[k]&&!(base.st.medium.depth>0)&&k!=='depth')return false;
     if(k==='depth'&&pOn('medium')<0.1)return false;
     if(GLASS_KEYS[k]&&!(base.st.glass&&base.st.glass.on))return false;
+    var tx=base.st.tex||{};
+    if((k==='gsize'||k==='gchroma')&&!(base.st.grain>0.08))return false;
+    if(k==='mscale'&&!(tx.mott>0.35))return false;
+    if(k==='xdet'&&!(base.st.flow.warp>0||base.st.flow.dens>0))return false;
     return true;});
 }
 /* 3×3 probe: rows = gene A (top→bottom: low→high), columns = gene B (left→right: low→high).
@@ -203,6 +252,7 @@ var VIS_FINE={grain:2.5,gtexa:2.5,grough:2.5,gtexs:2};
 function buildProbe(){
   var pool=elites();if(!pool.length)return null;
   var base=pool[Math.floor(rnd()*Math.min(pool.length,8))];
+  var tex=store.focus==='tex',crop=tex?pickCrop(base.st):null,cview=tex?cropView(crop,tileW,tileH):null;
   var last=(store.lastProbe||'').split('|');
   var cand=probeCandidates(base).filter(function(k){return last.indexOf(k)<0;});if(cand.length<2)return null;
   cand.sort(function(a,b){
@@ -212,8 +262,10 @@ function buildProbe(){
   for(var t=0;t<Math.min(8,cand.length)&&picked.length<2;t++){
     var kk=cand[t],a=JSON.parse(JSON.stringify(base.st)),b=JSON.parse(JSON.stringify(base.st));a.fmt=b.fmt=store.fmt;
     applyGene(a,kk,0);applyGene(b,kk,1);
-    if(visibleDiff(a,b)>=(VIS_FINE[kk]||VIS_MIN))picked.push(kk);
-    else{store.invisible=store.invisible||{};store.invisible[kk]=(store.invisible[kk]||0)+1;
+    if(tex?visibleDiffCrop(a,b,cview)>=(VIS_TEX_K[kk]||VIS_TEX):visibleDiff(a,b)>=(VIS_FINE[kk]||VIS_MIN))picked.push(kk);
+    else{store.invisible=store.invisible||{};store.invisSer=store.invisSer||{};
+      /* counted at most once per series: a gene is frozen as invisible only after three different series */
+      if(store.invisSer[kk]!==store.series){store.invisSer[kk]=store.series;store.invisible[kk]=(store.invisible[kk]||0)+1;}
       if(store.invisible[kk]>=3){store.frozen[kk]=true;store.probeStatus[kk]='invisible';}}
   }
   if(picked.length<2)return null;
@@ -226,17 +278,25 @@ function buildProbe(){
     var st=JSON.parse(JSON.stringify(base.st));st.fmt=store.fmt;applyGene(st,ka,ua);applyGene(st,kb,ub);
     items.push({g:g,st:st,like:false});});});
   store.lastProbe=ka+'|'+kb;
-  return {gene:{a:ka,b:kb,fa:fa,fb:fb},items:items};
+  return {gene:{a:ka,b:kb,fa:fa,fb:fb},items:items,crop:crop};
 }
 var vc1=document.createElement('canvas');
 function smallPixels(st){var w=40,h=Math.round(40*(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).h/(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).w);
   R.draw(st,w,h);vc1.width=w;vc1.height=h;var c=vc1.getContext('2d');c.drawImage(glc,0,0);return c.getImageData(0,0,w,h).data;}
+/* texture is judged at its real size: a 96×96 px window of the fragment, 1:1 */
+var VIS_TEX=1.5,VIS_TEX_K={mott:0.8,mscale:0.8,xdet:0.8};   /* soft low-contrast textures read clearly at small average differences */
+function cropPixels(st,v){var n=96,x=Math.round((v.x+v.w/2)*v.fw-n/2),y=Math.round((v.y+v.h/2)*v.fh-n/2);
+  var sv={x:x/v.fw,y:y/v.fh,w:n/v.fw,h:n/v.fh,fw:v.fw,fh:v.fh};
+  R.draw(st,n,n,sv);vc1.width=n;vc1.height=n;var c=vc1.getContext('2d');c.drawImage(glc,0,0);return c.getImageData(0,0,n,n).data;}
+function visibleDiffCrop(a,b,v){var p=cropPixels(a,v),q=cropPixels(b,v),s=0,n=0;
+  for(var i=0;i<p.length;i+=4){s+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);n+=3;}return s/n;}
 function visibleDiff(a,b){var p=smallPixels(a),q=smallPixels(b),s=0,n=0;
   for(var i=0;i<p.length;i+=4){s+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);n+=3;}return s/n;}
 /* probes: consistent picks → the gene matters (set and narrow it); scattered picks → indifferent (freeze it) */
 function applyProbes(){
   var out=[];
   Object.keys(store.probeLog).forEach(function(k){
+    if(!geneInMode(k))return;   /* each stage settles only its own probes */
     var log=store.probeLog[k],picks=log.filter(function(e){return e.u!=null;}).map(function(e){return e.u;}),none=log.length-picks.length;
     if(store.frozen[k]||store.probeStatus[k]==='important'&&log.length<4)return;
     if(picks.length>=2){
@@ -282,10 +342,10 @@ function glassFromGenome(g){
 /* --- learning: after a series the distribution moves toward liked variants (cross-entropy method) --- */
 function updateDist(D,liked){
   var n=liked.length,before=JSON.parse(JSON.stringify(D));
-  if(!n){Object.keys(CONT).forEach(function(k){D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
+  if(!n){Object.keys(CONT).forEach(function(k){if(geneInMode(k))D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
   var a=Math.min(0.7,0.25+0.05*n);
   Object.keys(CONT).forEach(function(k){
-    var src=liked.filter(function(g){return GLASS_KEYS[k]?(g.f!=='bg'&&g.k.glass!=='off'):g.f!=='glass';});
+    var src=liked.filter(function(g){return learnsFrom(k,g);});
     var xs=src.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
     if(!xs.length)return;var n=xs.length;
     if(k==='hue'){
@@ -301,7 +361,7 @@ function updateDist(D,liked){
     D.sig[k]=clamp((1-a)*D.sig[k]+a*Math.max(sd,0.04),0.04,0.45);
   });
   Object.keys(CATS).forEach(function(k){
-    var src=liked.filter(function(g){return GLASS_KEYS[k]?(k==='glass'?g.f!=='bg':(g.f!=='bg'&&g.k.glass!=='off')):g.f!=='glass';});
+    var src=liked.filter(function(g){return learnsFrom(k,g);});
     if(!src.length)return;
     var opts=CATS[k],cnt=opts.map(function(){return 0.5;});
     src.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
@@ -319,10 +379,10 @@ function updateDist(D,liked){
 function summaryHTML(res,D){
   if(!res.n)return '<p>В этой серии ничего не отмечено — разброс расширен, следующая серия будет разнообразнее.</p>';
   var B=res.before,rows=[];
-  var sh=Object.keys(CONT).map(function(k){return {k:k,d:B.sig[k]-D.sig[k]};}).sort(function(a,b){return b.d-a.d;});
+  var sh=Object.keys(CONT).filter(geneInMode).map(function(k){return {k:k,d:B.sig[k]-D.sig[k]};}).sort(function(a,b){return b.d-a.d;});
   var narrowed=sh.filter(function(x){return x.d>0.02;}).slice(0,5).map(function(x){return CONT_LABEL[x.k];});
   var widened=sh.filter(function(x){return x.d<-0.02;}).slice(-3).map(function(x){return CONT_LABEL[x.k];});
-  var prefs=Object.keys(CATS).map(function(k){var p=D.p[k],i=p.indexOf(Math.max.apply(null,p));
+  var prefs=Object.keys(CATS).filter(geneInMode).map(function(k){var p=D.p[k],i=p.indexOf(Math.max.apply(null,p));
     return CAT_LABEL[k]+': '+OPT_LABEL[CATS[k][i]]+' ('+Math.round(p[i]*100)+'%)';});
   rows.push('<p>Отмечено вариантов: <b>'+res.n+'</b> из '+(PAGES*PER)+'.</p>');
   if(narrowed.length)rows.push('<p><b>Стало важным</b> (понравившиеся похожи): '+narrowed.join(', ')+'.</p>');
@@ -345,15 +405,82 @@ function layoutGrid(){
   document.querySelectorAll('.tile').forEach(function(t){t.style.width=tileW+'px';t.style.height=tileH+'px';});
 }
 var renderQueue=[],renderBusy=false;
-function drawTo(cv,st,w,h,dprOver){
-  var dpr=dprOver||Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
-  R.draw(st,pw,ph);cv.width=pw;cv.height=ph;cv.getContext('2d').drawImage(glc,0,0);
+function drawTo(cv,st,w,h,dprOver,view){
+  var dpr=dprOver||Math.min(window.devicePixelRatio||1,2),pw=view?view.pw:Math.round(w*dpr),ph=view?view.ph:Math.round(h*dpr);
+  R.draw(st,pw,ph,view);cv.width=pw;cv.height=ph;cv.getContext('2d').drawImage(glc,0,0);
 }
 function pump(){
   if(renderBusy)return;renderBusy=true;
   (function step(){var job=renderQueue.shift();if(!job){renderBusy=false;return;}
-    try{drawTo(job.cv,job.st,job.w,job.h);}catch(e){console.error(e);}
+    try{drawTo(job.cv,job.st,job.w,job.h,job.dpr,job.view);}catch(e){console.error(e);}
     requestAnimationFrame(step);})();
+}
+
+/* ===== texture stage ===== */
+/* the background comes from the finished background stage: its learned recipe near the centre, sometimes a liked background */
+function sampleBase(){
+  var bgFav=store.favorites.filter(function(fv){return fv.g&&fv.g.c&&fv.st&&fv.g.f!=='tex'&&fv.g.f!=='glass'&&!(fv.st.glass&&fv.st.glass.on);});
+  if(bgFav.length&&rnd()<0.3){var fv=bgFav[Math.floor(rnd()*Math.min(bgFav.length,30))];
+    var st=JSON.parse(JSON.stringify(fv.st));st.fmt=store.fmt;st.seed=rnd();if(st.glass)st.glass.on=false;
+    return {g:JSON.parse(JSON.stringify(fv.g)),st:st};}
+  var D=store.D,D2={mu:D.mu,p:D.p,sig:{}};
+  Object.keys(CONT).forEach(function(k){D2.sig[k]=geneGroup(k)==='bg'?D.sig[k]*0.6:D.sig[k];});
+  var g=sampleGenome(D2,false,'bg');return {g:g,st:stateFromGenome(g)};
+}
+function applyTex(st,g){
+  st.grain=V(g,'grain');st.tex=texFromGenome(g);
+  var F=st.flow,on=g.k.flow==='on';
+  F.warp=on?V(g,'warp'):0;F.dens=on?V(g,'dens'):0;F.iter=Math.floor(V(g,'iter'));F.oct=Math.floor(V(g,'oct'));F.scale=V(g,'scale');F.bands=V(g,'bands');
+  var M=st.medium;M.depth=g.k.medium==='on'?V(g,'depth'):0;M.focus=V(g,'focus');M.relief=V(g,'relief');M.irreg=V(g,'irreg');M.sep=V(g,'sep');
+  return st;
+}
+function texItem(base,tg){
+  var g=JSON.parse(JSON.stringify(base.g));g.f='tex';delete g.x;delete g.d;delete g.p;
+  Object.keys(TEX_KEYS).forEach(function(k){if(CONT[k])g.c[k]=tg.c[k]!=null?tg.c[k]:r3(store.D.mu[k]);else g.k[k]=tg.k[k]||CATS[k][0];});
+  if(tg.x)g.x=1;if(tg.d)g.d=1;g.k.glass='off';
+  var st=JSON.parse(JSON.stringify(base.st));st.fmt=store.fmt;applyTex(st,g);
+  return {g:g,st:st,like:false};
+}
+function texChild(par,base){
+  var tg=JSON.parse(JSON.stringify(par.g));tg.d=1;delete tg.x;
+  Object.keys(TEX_KEYS).forEach(function(k){
+    if(!CONT[k]){if(rnd()<0.12)tg.k[k]=CATS[k][pickIdx(store.D.p[k])];return;}
+    if(store.frozen[k])return;if(tg.c[k]==null)tg.c[k]=r3(store.D.mu[k]);
+    if(rnd()<0.5)tg.c[k]=r3(clamp(tg.c[k]+0.35*store.D.sig[k]*gauss(),0,1));});
+  return texItem(base,tg);
+}
+function buildTexPage(){
+  var base=sampleBase();store.pageCrop=pickCrop(base.st);
+  var pool=elites(),nDesc=pool.length?4:0,slots=shuffle([0,1,2,3,4,5,6,7,8]);
+  var ex=slots.slice(0,EXPLORE),ds=slots.slice(EXPLORE,EXPLORE+nDesc),items=[];
+  for(var i=0;i<PER;i++){
+    if(ds.indexOf(i)>=0){items.push(texChild(pickParent(pool),base));continue;}
+    items.push(texItem(base,sampleGenome(store.D,ex.indexOf(i)>=0,'tex')));}
+  return items;
+}
+/* the fragment goes where the picture changes most (edge of the light spot, colour borders): texture shows there */
+var cropCv=document.createElement('canvas');
+function pickCrop(st){
+  var f=fmtOf(st.fmt),w=36,h=Math.round(36*f.h/f.w),ff=fullFit(st.fmt);
+  var s2=JSON.parse(JSON.stringify(st));s2.grain=0;s2.tex={};
+  R.draw(s2,w,h);cropCv.width=w;cropCv.height=h;var c=cropCv.getContext('2d');c.drawImage(glc,0,0);
+  var d=c.getImageData(0,0,w,h).data,L=new Float32Array(w*h);
+  for(var i=0;i<w*h;i++)L[i]=0.2126*d[i*4]+0.7152*d[i*4+1]+0.0722*d[i*4+2];
+  var cw=Math.max(4,Math.min(w,Math.round(w*tileW/ff.w))),ch=Math.max(4,Math.min(h,Math.round(h*tileH/ff.h))),cand=[];
+  for(var y0=0;y0+ch<=h;y0++)for(var x0=0;x0+cw<=w;x0++){var s=0,q=0,n=cw*ch;
+    for(var y=y0;y<y0+ch;y++)for(var x=x0;x<x0+cw;x++){var v=L[y*w+x];s+=v;q+=v*v;}
+    cand.push({sd:Math.sqrt(Math.max(0,q/n-(s/n)*(s/n))),cx:(x0+cw/2)/w,cy:(y0+ch/2)/h});}
+  cand.sort(function(a,b){return b.sd-a.sd;});
+  var top=cand.slice(0,Math.max(1,Math.round(cand.length*0.08))),pk=top[Math.floor(rnd()*top.length)];
+  return {cx:r3(pk.cx),cy:r3(pk.cy)};
+}
+/* the whole wallpaper as the full-screen view shows it, in device pixels; the fragment is a window of it, 1:1 */
+function dpr3(){return Math.min(window.devicePixelRatio||1,3);}
+function fullFit(fmt){var f=fmtOf(fmt),ar=f.w/f.h,W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h};}
+function cropView(crop,tw,th){
+  var d=dpr3(),ff=fullFit(store.fmt),fw=Math.round(ff.w*d),fh=Math.round(ff.h*d),pw=Math.min(fw,Math.round(tw*d)),ph=Math.min(fh,Math.round(th*d));
+  var x0=Math.round(clamp(crop.cx*fw-pw/2,0,fw-pw)),y0=Math.round(clamp(crop.cy*fh-ph/2,0,fh-ph));
+  return {x:x0/fw,y:y0/fh,w:pw/fw,h:ph/fh,fw:fw,fh:fh,pw:pw,ph:ph};
 }
 
 /* --- page --- */
@@ -361,10 +488,12 @@ function buildPage(){
   /* a page generated in another mode (or by an older version) is regenerated for the current mode */
   if(store.pageItems&&store.pageItems.some(function(it){return (it.g.f||'all')!==store.focus;}))store.pageItems=null;
   if(store.pageItems&&typeof store.probe==='string'){store.pageItems=null;store.probe=null;}
+  if(store.pageItems&&store.focus==='tex'&&!store.pageCrop)store.pageItems=null;
   if(!store.pageItems){
     store.probe=null;
     var pr=(store.page%PROBE_EVERY===0)?buildProbe():null;
-    if(pr){store.pageItems=pr.items;store.probe=pr.gene;}
+    if(pr){store.pageItems=pr.items;store.probe=pr.gene;store.pageCrop=pr.crop||null;}
+    else if(store.focus==='tex'){store.pageItems=buildTexPage();}
     else{
       var pool=elites(),nDesc=pool.length?4:0,slots=shuffle([0,1,2,3,4,5,6,7,8]);
       var ex=slots.slice(0,EXPLORE),ds=slots.slice(EXPLORE,EXPLORE+nDesc);
@@ -388,16 +517,20 @@ function buildPage(){
     renderQueue.push({cv:cv,st:it.st,w:tileW,h:tileH});
   });
   updateHeader();layoutGrid();
-  renderQueue.forEach(function(j){j.w=tileW;j.h=tileH;});
+  var tv=(store.focus==='tex'&&store.pageCrop)?cropView(store.pageCrop,tileW,tileH):null;
+  renderQueue.forEach(function(j){j.w=tileW;j.h=tileH;if(tv){j.view=tv;j.dpr=dpr3();}});
   pump();
 }
 function updateHeader(){
   var n=store.pageItems?store.pageItems.filter(function(x){return x.like;}).length:0;
   $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+({bg:' · фон',glass:' · стекло',both:' · вместе'}[store.focus]||'');
-  var pb=$('probeBar');if(store.probe&&store.probe.a){pb.textContent='Проба: '+CONT_LABEL[store.probe.a]+' '+(store.probe.fa?'↑':'↓')+'  ·  '+CONT_LABEL[store.probe.b]+' '+(store.probe.fb?'←':'→');pb.style.display='';}
+  var pb=$('probeBar');if(store.probe&&store.probe.a){pb.textContent=(store.focus==='tex'?'Текстура · ':'')+'Проба: '+CONT_LABEL[store.probe.a]+' '+(store.probe.fa?'↑':'↓')+'  ·  '+CONT_LABEL[store.probe.b]+' '+(store.probe.fb?'←':'→');pb.style.display='';}
+  else if(store.focus==='tex'){pb.textContent='Текстура · фрагмент 1:1 · удержите — обои целиком';pb.style.display='';}
   else pb.style.display='none';
   $('send').textContent=n?('Отправить · '+n):'Отправить';
 }
+function favMode(fv){return (fv.g&&fv.g.f==='tex')?'tex':((fv.st&&fv.st.glass&&fv.st.glass.on)?'glass':'bg');}
+function trimFavorites(){var cnt={};store.favorites=store.favorites.filter(function(fv){var m=favMode(fv);cnt[m]=(cnt[m]||0)+1;return cnt[m]<=50;});}
 function attachTile(el,i){
   var t=null,long=false;
   el.addEventListener('pointerdown',function(){long=false;t=setTimeout(function(){long=true;openPreview(store.pageItems[i].st,i);},480);});
@@ -409,7 +542,7 @@ function attachTile(el,i){
 }
 $('send').onclick=function(){
   var items=store.pageItems||[];
-  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,probe:(store.probe&&store.probe.a)?store.probe:null,
+  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,crop:store.focus==='tex'?store.pageCrop:null,probe:(store.probe&&store.probe.a)?store.probe:null,
     items:items.map(function(it){return {g:it.g,like:it.like?1:0,z:feats(it.st)};})};
   store.history.push(rec);pushPage(rec);(store.ghQueue=store.ghQueue||[]).push(rec);
   if(store.probe&&store.probe.a){
@@ -422,7 +555,7 @@ $('send').onclick=function(){
   items.forEach(function(it){if(it.like){if(!store.probe)store.seriesLiked.push(it.g);
     store.favorites.unshift({st:it.st,g:it.g,t:Date.now()});}});
   store.probe=null;
-  if(store.favorites.length>60)store.favorites.length=60;
+  trimFavorites();
   store.pageItems=null;
   if(store.page>=PAGES){
     var res=updateDist(store.D,store.seriesLiked),probeNotes=applyProbes();
@@ -480,6 +613,7 @@ $('menu').onclick=function(){
   var mat=Math.round(glassMaturity(store.D)*100),open=bothOpen(store);
   var fc='<div class="row wrapr"><span class="muted">Режим:</span>'+
     '<button class="btn'+(store.focus==='bg'?' on':'')+'" data-fc="bg">Фон</button>'+
+    '<button class="btn'+(store.focus==='tex'?' on':'')+'" data-fc="tex">Текстура</button>'+
     '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button>'+
     '<button class="btn'+(store.focus==='both'?' on':'')+'" data-fc="both"'+(open?'':' disabled')+'>Вместе'+(open?'':' 🔒')+'</button></div>'+
     '<p class="muted">Зрелость стекла: <b>'+mat+'%</b>'+(open?' — режим «Вместе» открыт.':' — «Вместе» откроется с '+Math.round(MATURE*100)+'%.')+'</p>';
@@ -496,7 +630,7 @@ $('menu').onclick=function(){
     save();$('sheet').classList.remove('on');buildPage();};});
   document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc||b.disabled)return;
     store.focus=b.dataset.fc;store.pageItems=null;save();$('sheet').classList.remove('on');buildPage();
-    toast({bg:'Режим «Фон»: стекла нет, учится фон',glass:'Режим «Стекло»: фон общий, меняется только стекло',both:'Режим «Вместе»: стекло и фон вместе'}[store.focus]);};});
+    toast({tex:'Режим «Текстура»: фрагменты 1:1, меняется только фактура',bg:'Режим «Фон»: стекла нет, учится фон',glass:'Режим «Стекло»: фон общий, меняется только стекло',both:'Режим «Вместе»: стекло и фон вместе'}[store.focus]);};});
   if($('ghSave'))$('ghSave').onclick=function(){var v=$('ghTok').value.trim();
     if(!v||v.indexOf('•')>=0){toast('Вставьте ключ');return;}
     try{localStorage.setItem('gradpick.ghtoken',v);}catch(e){}ghBranchOk=false;ghStatus('проверяю…');$('ghTok').value='••••••••';
@@ -517,14 +651,20 @@ function showFavorites(){
   pump();
 }
 function showLearned(){
-  var D=store.D,rows=Object.keys(CONT).map(function(k){
-    var m=D.mu[k],s=D.sig[k],l=Math.max(0,m-s),r=Math.min(1,m+s);
+  var D=store.D;
+  function row(k){
+    var m=D.mu[k],sg=D.sig[k],l=Math.max(0,m-sg),r=Math.min(1,m+sg);
     var bg=k==='hue'?'background:linear-gradient(to right,'+[0,60,120,180,240,300,360].map(function(h){return oklchToHex(0.68,0.15,h);}).join(',')+')':'';
     var tag=store.probeStatus[k]==='invisible'?' ◌':(store.frozen[k]?' ❄︎':(store.probeStatus[k]==='important'?' ★':''));
-    return '<div class="lr"><span>'+CONT_LABEL[k]+tag+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}).join('');
-  var cats=Object.keys(CATS).map(function(k){return '<div class="lr"><span>'+CAT_LABEL[k]+'</span><div class="cats">'+
-    CATS[k].map(function(o,i){return '<em style="opacity:'+(0.35+0.65*Math.min(1,D.p[k][i]*2))+'">'+OPT_LABEL[o]+' '+Math.round(D.p[k][i]*100)+'%</em>';}).join('')+'</div></div>';}).join('');
-  openSheet('Что выучено','<p>Зрелость стекла: <b>'+Math.round(glassMaturity(D)*100)+'%</b></p>'+cats+rows+'<p class="muted">★ — важен по пробам, ❄︎ — безразличен и заморожен, ◌ — незаметен в вашем стиле. Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
+    return '<div class="lr"><span>'+CONT_LABEL[k]+tag+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}
+  function cat(k){return '<div class="lr"><span>'+CAT_LABEL[k]+'</span><div class="cats">'+
+    CATS[k].map(function(o,i){return '<em style="opacity:'+(0.35+0.65*Math.min(1,D.p[k][i]*2))+'">'+OPT_LABEL[o]+' '+Math.round(D.p[k][i]*100)+'%</em>';}).join('')+'</div></div>';}
+  var groups=[['tex','Текстура'],['bg','Фон (этап завершён)'],['glass','Стекло · зрелость '+Math.round(glassMaturity(D)*100)+'%']];
+  var cur=store.focus;groups.sort(function(a,b){return (b[0]===cur)-(a[0]===cur);});
+  var html=groups.map(function(gr){
+    return '<h4 style="margin:14px 0 6px">'+gr[1]+'</h4>'+Object.keys(CATS).filter(function(k){return geneGroup(k)===gr[0];}).map(cat).join('')+
+      Object.keys(CONT).filter(function(k){return geneGroup(k)===gr[0];}).map(row).join('');}).join('');
+  openSheet('Что выучено',html+'<p class="muted">★ — важен по пробам, ❄︎ — безразличен и заморожен, ◌ — незаметен в вашем стиле. Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
 }
 function doExport(){
   var data={app:'gradients-pick',version:1,exportedAt:new Date().toISOString(),format:store.fmt,series:store.series-1,
@@ -544,7 +684,7 @@ function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
 function setSync(t){$('sync').textContent=t;}
 function connectDb(){
-  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':(VIEW.sa?'без ключа':'Safari · без ключа'));ghPull();return;}
+  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':(VIEW.sa?'без ключа':'Safari'));ghPull();return;}
   window.claude.use('downloads').then(function(d){dl=d;}).catch(function(){});
   window.claude.use('db').then(function(d){
     if(!d){setSync('локально');return;}
