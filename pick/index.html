@@ -1114,7 +1114,7 @@ $('menu').onclick=function(){
       '<div class="row"><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" value="'+(ghToken()?'••••••••':'')+'">'+
       '<button class="btn" id="ghSave">Сохранить</button></div><div class="muted" id="ghSt">'+(ghToken()?(store.ghStatus||'ключ задан'):'ключ не задан')+'</div></div>')+
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
-    '<p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
+    '<p class="muted">Версия <b>'+verLabel(APP_VERSION)+'</b></p><p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
@@ -1236,6 +1236,22 @@ function ghPull(){
   }).catch(function(e){setSync('GitHub ⚠︎');ghStatus('ошибка: '+e.message);});
 }
 
+/* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
+var APP_VERSION='2026.12.18-1602';
+function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
+function checkUpdate(){
+  if(inArtifact())return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+    if(!j||!j.v||!(j.v>APP_VERSION))return;
+    var tried='';try{tried=sessionStorage.getItem('gradpick.tried')||'';}catch(e){}
+    if(tried===j.v){toast('Есть версия '+verLabel(j.v)+' — перезапустите приложение');return;}
+    try{sessionStorage.setItem('gradpick.tried',j.v);}catch(e){}
+    toast('Обновляю до версии '+verLabel(j.v)+'…');
+    setTimeout(function(){location.replace(location.pathname+'?v='+encodeURIComponent(j.v));},600);
+  }).catch(function(){});
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate();});
+
 /* --- boot --- */
 store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
@@ -1244,6 +1260,8 @@ else{
     var wh=$('gridWrap').clientWidth+'x'+Math.round($('gridWrap').clientHeight/30);if(wh===lastWH)return;lastWH=wh;buildPage();},250);});
   buildPage();
   connectDb();
+  toast('Версия '+verLabel(APP_VERSION));
+  checkUpdate();
 }
 
 })();
