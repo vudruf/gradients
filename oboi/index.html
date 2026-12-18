@@ -1573,7 +1573,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-0159';
+var APP_VERSION='2026.12.19-0205';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1776,12 +1776,13 @@ function palGlyph(p){var a={own:[0],analog:[-34,0,34],compl:[0,180],triad:[0,120
   a.forEach(function(d){var t=(d-90)*Math.PI/180;dots+='<circle cx="'+(12+7.5*Math.cos(t)).toFixed(2)+'" cy="'+(12+7.5*Math.sin(t)).toFixed(2)+'" r="2.6" fill="#fff"/>';});
   return '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/>'+dots+'</svg>';}
 function wallPalUI(){$('wPal').innerHTML=palGlyph(wallSettings().pal);}
-/* How much the window falls short of the screen, measured in unzoomed pixels (visible height × current zoom),
-   so it reads the same before and after the zoom and never feeds on itself. It is measured again on every
-   attempt: right after launch iOS may still report the full height and only later shrink the window. */
-function wallFill(){if(!VIEW||!VIEW.sa)return 1;var v=window.visualViewport,h0=v?v.height*v.scale:innerHeight,port=innerWidth<=innerHeight,
-  sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height),s=sh*(VIEW.z||1)/h0;return (s>1.005&&s<1.25)?s:1;}
-function wallLockZoom(){if(!VPM)return;WL.fill=wallFill();FILL=WL.fill;var S=(FILL>1?FILL:1).toFixed(4);
+/* The fill is measured only while unzoomed, and it only ever grows. On the phone the zoom itself gives the
+   window its full height back, so a measurement taken while zoomed reads "nothing missing", undoes the
+   zoom, and the band returns (that was the jumping at launch). Right after launch iOS may also still
+   report the full height, so the first readings can be 1 and a later one finds the shortfall. */
+function wallLockZoom(){if(!VPM)return;var v=window.visualViewport;
+  if(!v||v.scale<1.005){var m=fillScale();if(m>(WL.fill||1))WL.fill=m;}
+  FILL=WL.fill||1;var S=(FILL>1?FILL:1).toFixed(4);
   var c='width=device-width,initial-scale='+S+',minimum-scale='+S+',maximum-scale='+S+',viewport-fit=cover';if(VPM.getAttribute('content')!==c)VPM.setAttribute('content',c);}
 function wallZoomDrift(){var v=window.visualViewport;if(v&&Math.abs(v.scale-(FILL>1?FILL:1))>0.02){VPM.setAttribute('content','width=device-width,initial-scale=1,viewport-fit=cover');setTimeout(wallLockZoom,30);}}
 /* hidden: holding the save icon shows the window geometry, for chasing the iOS black band */
