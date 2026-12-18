@@ -9,40 +9,58 @@ var CONT={
   hue:[0,360],contrast:[0.3,1],sat:[0.7,1.6],soft:[0.9,3.2],grain:[0,0.6],vig:[0,0.6],npts:[4,10],chaos:[0,1],
   warp:[0.15,1],iter:[1,3.99],oct:[2,8.99],scale:[0.4,2.5],dens:[0,0.8],bands:[0,1],
   depth:[0.1,1],focus:[0,1],relief:[-1,1],irreg:[0,1],sep:[0,1],
-  grefr:[0.2,1],gspec:[0.2,1],gscale:[0.6,1.6],gamt:[0,1],gthick:[0.02,0.12],gdisp:[0,1],gabs:[0,1],glight:[190,260]
+  grefr:[0.2,1],gspec:[0.2,1],gscale:[0.6,1.6],gamt:[0,1],gthick:[0.02,0.12],gdisp:[0,1],gabs:[0,1],glight:[190,260],
+  genvn:[1,6],genvw:[0.06,0.4],genvc:[0,1],genvr:[0,6.283],gfres:[0,1],gfpow:[1,5],gedge:[0,1],grim:[0,1],
+  gcaus:[0,1],gcsoft:[0,1],gprof:[0,1],gtint:[0,1],gtamt:[0,0.8],gtexa:[0,1],gtexs:[0.5,2],grough:[0,1],
+  gssize:[0,1],ganiso:[0,1],gshsoft:[0,1],gshtint:[0,1]
 };
+/* starting point for glass-rendering genes (mu, sigma) */
+var GENE_INIT={gtexa:[0.3,0.3],grough:[0.2,0.25],gtamt:[0.25,0.3],gcaus:[0.3,0.3],gfres:[0.6,0.3],gedge:[0.4,0.3],
+  grim:[0.4,0.3],gprof:[0.3,0.3],gssize:[0.4,0.3],genvn:[0.4,0.3],genvw:[0.4,0.3]};
+var GLASS_KEYS={};['grefr','gspec','gscale','gamt','gthick','gdisp','gabs','glight','genvn','genvw','genvc','genvr','gfres','gfpow','gedge',
+  'grim','gcaus','gcsoft','gprof','gtint','gtamt','gtexa','gtexs','grough','gssize','ganiso','gshsoft','gshtint','glass','genv','gtex'
+  ].forEach(function(k){GLASS_KEYS[k]=1;});
 var CONT_LABEL={hue:'Оттенок',contrast:'Контраст палитры',sat:'Насыщенность',soft:'Резкость переходов',grain:'Зерно',vig:'Виньетка',
   npts:'Количество точек',chaos:'Хаос композиции',warp:'Искажение потоков',iter:'Вихри',oct:'Детализация',scale:'Масштаб потоков',
   dens:'Плотность прожилок',bands:'Полосы',depth:'Глубина среды',focus:'Фокус',relief:'Рельеф глубины',irreg:'Неоднородность среды',
-  sep:'Расслоение',grefr:'Преломление стекла',gspec:'Блик стекла',gscale:'Масштаб стекла',gamt:'Количество стекла',gthick:'Толщина стекла',gdisp:'Радужность стекла',gabs:'Затемнение стекла',glight:'Направление света'};
+  sep:'Расслоение',grefr:'Преломление стекла',gspec:'Блик стекла',gscale:'Масштаб стекла',gamt:'Количество стекла',gthick:'Толщина стекла',gdisp:'Радужность стекла',gabs:'Затемнение стекла',glight:'Направление света',
+  genvn:'Число полос света',genvw:'Ширина полос света',genvc:'Контраст отражений',genvr:'Поворот студии',gfres:'Сила отражения',
+  gfpow:'Крутизна Френеля',gedge:'Тёмная кайма',grim:'Светлый внутренний контур',gcaus:'Каустика',gcsoft:'Мягкость каустики',
+  gprof:'Профиль: круглый → плоский',gtint:'Оттенок стекла',gtamt:'Окраска толщи',gtexa:'Сила фактуры',gtexs:'Масштаб фактуры',
+  grough:'Шероховатость',gssize:'Размер блика',ganiso:'Вытянутость блика',gshsoft:'Мягкость тени',gshtint:'Цветная тень'};
 var CATS={harm:['mono','analog','compl','triad'],comp:['grid','wave','center','diag','top','bottom'],
-  flow:['off','on'],medium:['off','on'],glass:['off','ribbons','folds','strands','waves']};
-var CAT_LABEL={harm:'Гармония',comp:'Композиция',flow:'Потоки',medium:'Среда',glass:'Стекло'};
+  flow:['off','on'],medium:['off','on'],glass:['off','ribbons','folds','strands','waves'],
+  genv:['stripes','ring','window','sky'],gtex:['smooth','ripple','flutes','hammered']};
+var CAT_INIT={glass:[0.3,0.175,0.175,0.175,0.175],gtex:[0.55,0.15,0.15,0.15]};
+var CAT_LABEL={harm:'Гармония',comp:'Композиция',flow:'Потоки',medium:'Среда',glass:'Стекло',genv:'Студийный свет',gtex:'Фактура'};
 var OPT_LABEL={mono:'монохром',analog:'аналоговая',compl:'комплементарная',triad:'триада',grid:'сетка',wave:'волна',center:'центральный блик',
-  diag:'диагональ',top:'верхний свет',bottom:'нижний ореол',off:'нет',on:'есть',ribbons:'ленты',folds:'складки',strands:'нити',waves:'волны'};
+  diag:'диагональ',top:'верхний свет',bottom:'нижний ореол',off:'нет',on:'есть',ribbons:'ленты',folds:'складки',strands:'нити',waves:'волны',stripes:'полосы',ring:'кольцо',window:'окно',sky:'небо',
+  smooth:'гладкая',ripple:'рябь',flutes:'рифление',hammered:'кованая'};
 var PAGES=10,PER=9,EXPLORE=2;
 
 function initDist(){
   var D={mu:{},sig:{},p:{}};
   Object.keys(CONT).forEach(function(k){D.mu[k]=0.5;D.sig[k]=0.3;});
   D.mu.hue=245/360;D.sig.hue=0.35;D.mu.relief=0.9;D.mu.focus=0.2;D.mu.depth=0.4;D.mu.grain=0.35;D.mu.vig=0.4;
-  Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CATS[k].map(function(){return 1/n;});});
-  D.p.glass=[0.3,0.175,0.175,0.175,0.175];
+  Object.keys(GENE_INIT).forEach(function(k){D.mu[k]=GENE_INIT[k][0];D.sig[k]=GENE_INIT[k][1];});
+  Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:2,fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:3,focus:'all',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
-  Object.keys(CONT).forEach(function(k){if(D.mu[k]==null){D.mu[k]=0.5;D.sig[k]=0.3;}});
+  Object.keys(CONT).forEach(function(k){if(D.mu[k]==null){var gi=GENE_INIT[k]||[0.5,0.3];D.mu[k]=gi[0];D.sig[k]=gi[1];}});
   if(D.mu.glight===0.5&&(s.v||1)<2){D.mu.glight=0.5;}
   Object.keys(CATS).forEach(function(k){if(!D.p[k]||D.p[k].length!==CATS[k].length){
-    D.p[k]=k==='glass'?[0.3,0.175,0.175,0.175,0.175]:CATS[k].map(function(){return 1/CATS[k].length;});}});
+    D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/CATS[k].length;});}});
+  if(!s.focus)s.focus='all';
   if((s.v||1)<2){
     D.p.glass=[0.3,0.175,0.175,0.175,0.175];D.mu.glight=0.5;
     var oldGlass=['pills','panels','lenses','mix'];
     if(s.pageItems&&s.pageItems.some(function(it){return oldGlass.indexOf(it.g.k.glass)>=0;}))s.pageItems=null;
     s.v=2;}
+  if(s.v<3){s.v=3;}
   return s;
 }
 function save(){try{localStorage.setItem('gradpick.v1',JSON.stringify(store));}catch(e){toast('Память браузера заполнена — сделайте экспорт');}}
@@ -51,13 +69,19 @@ function load(){try{var s=JSON.parse(localStorage.getItem('gradpick.v1')||'null'
 function gauss(){var u=1-rnd(),v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function pickIdx(p){var r=rnd(),a=0;for(var i=0;i<p.length;i++){a+=p[i];if(r<=a)return i;}return p.length-1;}
 function r3(x){return Math.round(x*1000)/1000;}
-function sampleGenome(D,explore){
-  var g={c:{},k:{},x:explore?1:0};
+/* focus 'glass': everything but the glass stays at what was learned; only glass genes vary */
+function sampleGenome(D,explore,focus){
+  var fg=focus==='glass',g={c:{},k:{},x:explore?1:0};if(fg)g.f='glass';
   Object.keys(CONT).forEach(function(k){
+    if(fg&&!GLASS_KEYS[k]){g.c[k]=r3(D.mu[k]);return;}
     var s=explore?Math.max(D.sig[k],0.4):D.sig[k],v=D.mu[k]+s*gauss();
     g.c[k]=r3(k==='hue'?((v%1)+1)%1:clamp(v,0,1));});
   Object.keys(CATS).forEach(function(k){
-    var p=D.p[k];if(explore){var n=p.length;p=p.map(function(q){return 0.5*q+0.5/n;});}
+    var p=D.p[k].slice();
+    if(fg&&!GLASS_KEYS[k]){g.k[k]=CATS[k][p.indexOf(Math.max.apply(null,p))];return;}
+    if(fg&&k==='glass')p[0]=0;
+    if(explore){var n=p.length;p=p.map(function(q,i){return (fg&&k==='glass'&&i===0)?0:0.5*q+0.5/n;});}
+    var sp=p.reduce(function(a,b){return a+b;},0);p=p.map(function(x){return x/sp;});
     g.k[k]=CATS[k][pickIdx(p)];});
   return g;
 }
@@ -71,8 +95,7 @@ function stateFromGenome(g){
     flow:{warp:g.k.flow==='on'?V(g,'warp'):0,iter:Math.floor(V(g,'iter')),oct:Math.floor(V(g,'oct')),scale:V(g,'scale'),
       dens:g.k.flow==='on'?V(g,'dens'):0,bands:V(g,'bands'),evo:rnd()*10,seed:rnd()},
     medium:{depth:g.k.medium==='on'?V(g,'depth'):0,focus:V(g,'focus'),relief:V(g,'relief'),irreg:V(g,'irreg'),sep:V(g,'sep'),vib:0.6,persp:0.4},
-    glass:{on:g.k.glass!=='off',type:g.k.glass,sx:rnd(),sy:rnd(),scale:V(g,'gscale'),amount:V(g,'gamt'),thick:V(g,'gthick'),
-      refr:V(g,'grefr'),spec:V(g,'gspec'),disp:V(g,'gdisp'),absorb:V(g,'gabs'),light:V(g,'glight')}};
+    glass:glassFromGenome(g)};
   for(var i=0;i<n;i++)state.pts.push({x:0.5,y:0.5,r:0.3,c:'#7f7f7f',a:1,lp:false,lc:false});
   applyPalette(genPalette(n,state.auto,[]));placePositions();
   var out=state;state={fmt:store.fmt,auto:{clock:true}};
@@ -96,13 +119,23 @@ function tidyGlass(shapes,fmtId){
   return shapes;
 }
 
+function glassFromGenome(g){
+  return {on:g.k.glass!=='off',type:g.k.glass,sx:rnd(),sy:rnd(),scale:V(g,'gscale'),amount:V(g,'gamt'),thick:V(g,'gthick'),
+    refr:V(g,'grefr'),spec:V(g,'gspec'),disp:V(g,'gdisp'),absorb:V(g,'gabs'),light:V(g,'glight'),
+    env:CATS.genv.indexOf(g.k.genv),envN:Math.round(V(g,'genvn')),envW:V(g,'genvw'),envC:V(g,'genvc'),envRot:V(g,'genvr'),
+    fres:V(g,'gfres'),fpow:V(g,'gfpow'),edge:V(g,'gedge'),rim:V(g,'grim'),caus:V(g,'gcaus'),csoft:V(g,'gcsoft'),prof:V(g,'gprof'),
+    tint:V(g,'gtint'),tamt:V(g,'gtamt'),tex:CATS.gtex.indexOf(g.k.gtex),texa:V(g,'gtexa'),texs:V(g,'gtexs'),rough:V(g,'grough'),
+    ssize:V(g,'gssize'),aniso:V(g,'ganiso'),shsoft:V(g,'gshsoft'),shtint:V(g,'gshtint')};
+}
+
 /* --- learning: after a series the distribution moves toward liked variants (cross-entropy method) --- */
 function updateDist(D,liked){
   var n=liked.length,before=JSON.parse(JSON.stringify(D));
   if(!n){Object.keys(CONT).forEach(function(k){D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
   var a=Math.min(0.7,0.25+0.05*n);
   Object.keys(CONT).forEach(function(k){
-    var xs=liked.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
+    var src=GLASS_KEYS[k]?liked:liked.filter(function(g){return g.f!=='glass';});
+    var xs=src.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
     if(!xs.length)return;var n=xs.length;
     if(k==='hue'){
       var cx=0,cy=0;xs.forEach(function(x){cx+=Math.cos(2*Math.PI*x);cy+=Math.sin(2*Math.PI*x);});cx/=n;cy/=n;
@@ -117,8 +150,15 @@ function updateDist(D,liked){
     D.sig[k]=clamp((1-a)*D.sig[k]+a*Math.max(sd,0.04),0.04,0.45);
   });
   Object.keys(CATS).forEach(function(k){
+    var src=GLASS_KEYS[k]?liked:liked.filter(function(g){return g.f!=='glass';});
+    if(!src.length)return;
     var opts=CATS[k],cnt=opts.map(function(){return 0.5;});
-    liked.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
+    src.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
+    if(k==='glass'&&!src.some(function(g){return g.f!=='glass';})){
+      /* only focus pages: they never show 'no glass', so keep its share and redistribute the rest */
+      var pOff=D.p.glass[0],rest=1-pOff,cs=0;for(var i=1;i<cnt.length;i++)cs+=cnt[i];
+      var np=[pOff];for(i=1;i<cnt.length;i++)np.push(Math.max(0.03,((1-a)*D.p.glass[i]/rest+a*cnt[i]/cs)*rest));
+      var t2=np.reduce(function(x,y){return x+y;},0);D.p.glass=np.map(function(x){return x/t2;});return;}
     var tot=cnt.reduce(function(s,x){return s+x;},0);
     var p=D.p[k].map(function(q,i){return Math.max(0.03,(1-a)*q+a*cnt[i]/tot);});
     var sp=p.reduce(function(s,x){return s+x;},0);D.p[k]=p.map(function(x){return x/sp;});
@@ -170,7 +210,11 @@ function buildPage(){
   if(!store.pageItems){
     var ex=shuffle([0,1,2,3,4,5,6,7,8]).slice(0,EXPLORE);
     store.pageItems=[];
-    for(var i=0;i<PER;i++){var g=sampleGenome(store.D,ex.indexOf(i)>=0);store.pageItems.push({g:g,st:stateFromGenome(g),like:false});}
+    var bgState=null;
+    for(var i=0;i<PER;i++){var g=sampleGenome(store.D,ex.indexOf(i)>=0,store.focus),st;
+      if(store.focus==='glass'){if(!bgState)bgState=stateFromGenome(g);st=JSON.parse(JSON.stringify(bgState));st.glass=glassFromGenome(g);}
+      else st=stateFromGenome(g);
+      store.pageItems.push({g:g,st:st,like:false});}
     save();
   }
   var grid=$('grid');grid.innerHTML='';renderQueue=[];
@@ -187,7 +231,7 @@ function buildPage(){
 }
 function updateHeader(){
   var n=store.pageItems?store.pageItems.filter(function(x){return x.like;}).length:0;
-  $('hdr').textContent='Серия '+store.series+' · страница '+store.page+' из '+PAGES;
+  $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+(store.focus==='glass'?' · фокус: стекло':'');
   $('send').textContent=n?('Отправить · '+n):'Отправить';
 }
 function attachTile(el,i){
@@ -260,7 +304,9 @@ function openSheet(title,html){$('shTitle').textContent=title;$('shBody').innerH
 $('shClose').onclick=function(){$('sheet').classList.remove('on');};
 $('menu').onclick=function(){
   var fm=FORMATS.map(function(f){return '<button class="btn'+(f.id===store.fmt?' on':'')+'" data-fm="'+f.id+'">'+f.name+'</button>';}).join('');
-  openSheet('Меню','<div class="row wrapr">'+fm+'</div>'+
+  var fc='<div class="row wrapr"><span class="muted">Фокус:</span><button class="btn'+(store.focus!=='glass'?' on':'')+'" data-fc="all">Всё</button>'+
+    '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button></div>';
+  openSheet('Меню','<div class="row wrapr">'+fm+'</div>'+fc+
     '<div class="row wrapr"><button class="btn" id="mFav">Избранное ('+store.favorites.length+')</button><button class="btn" id="mLearn">Что выучено</button>'+
     '<button class="btn" id="mExport">Экспорт для анализа</button></div>'+
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
@@ -268,6 +314,9 @@ $('menu').onclick=function(){
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
+  document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc)return;
+    store.focus=b.dataset.fc;store.pageItems=null;save();$('sheet').classList.remove('on');buildPage();
+    toast(store.focus==='glass'?'Фокус на стекле: фон общий, меняется только стекло':'Фокус снят: меняется всё');};});
   $('mFav').onclick=showFavorites;$('mLearn').onclick=showLearned;$('mExport').onclick=doExport;
   $('mReset').onclick=function(){if(this.dataset.c){var keepFav=store.favorites,fmt0=store.fmt;store=newStore();store.favorites=keepFav;store.fmt=fmt0;store.brainT=Date.now();save();pushBrain();
     $('sheet').classList.remove('on');buildPage();toast('Обучение сброшено, избранное сохранено');}else{this.dataset.c=1;this.textContent='Точно сбросить?';}};
