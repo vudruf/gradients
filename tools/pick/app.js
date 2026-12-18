@@ -806,9 +806,18 @@ fitViewport();
 store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
 else{
-  var lastWH='',rt=0;window.addEventListener('resize',function(){fitViewport();clearTimeout(rt);rt=setTimeout(function(){fitViewport();
-    var wh=$('gridWrap').clientWidth+'x'+Math.round($('gridWrap').clientHeight/30);if(wh===lastWH)return;lastWH=wh;buildPage();},250);});
-  buildPage();
+  /* page zoom (aA) and iOS window changes do not always send 'resize': check the geometry ourselves and relayout when it moved */
+  var lastWH='',rt=0;
+  function checkLayout(){var gw=$('gridWrap');if(!gw)return;fitViewport();
+    var wh=[innerWidth,innerHeight,window.devicePixelRatio||1,gw.clientWidth,Math.round(gw.clientHeight/8)].join('x');
+    if(wh===lastWH)return;var first=!lastWH;lastWH=wh;if(!first)buildPage();}
+  var soon=function(){clearTimeout(rt);rt=setTimeout(checkLayout,200);};
+  window.addEventListener('resize',function(){fitViewport();soon();});
+  if(window.visualViewport)visualViewport.addEventListener('resize',soon);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)soon();});
+  window.addEventListener('pageshow',soon);
+  setInterval(function(){if(!document.hidden&&!$('pv').classList.contains('on'))checkLayout();},1000);
+  buildPage();checkLayout();
   connectDb();
   $('ver').textContent='v '+verLabel(APP_VERSION);toast('Версия '+verLabel(APP_VERSION));
   checkUpdate();
