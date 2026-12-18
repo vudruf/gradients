@@ -47,7 +47,7 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:5,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:6,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -64,6 +64,10 @@ function migrate(s){
   if(s.v<3){s.v=3;}
   if(s.v<4){if(s.focus!=='glass')s.focus='bg';s.pageItems=null;s.v=4;}
   if(s.v<5){s.frozen=s.frozen||{};s.probeLog=s.probeLog||{};s.probeStatus=s.probeStatus||{};s.lastProbe='';s.pageItems=null;s.v=5;}
+  if(s.v<6){ /* undo freezes caused by the too strict visibility check on fine textures */
+    Object.keys(VIS_FINE).forEach(function(k){if(s.probeStatus&&s.probeStatus[k]==='invisible'){
+      delete s.probeStatus[k];if(s.frozen)delete s.frozen[k];if(s.invisible)delete s.invisible[k];}});
+    s.v=6;}
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -194,6 +198,8 @@ function probeCandidates(base){
 /* 3×3 probe: rows = gene A (top→bottom: low→high), columns = gene B (left→right: low→high).
    Big steps (0, ½, 1 of the range) and two answers per tap, plus how the two act together. */
 var PROBE_LEVELS=[0,0.5,1],VIS_MIN=6;
+/* fine textures change every pixel a little: a smaller average difference is already plainly visible */
+var VIS_FINE={grain:2.5,gtexa:2.5,grough:2.5,gtexs:2};
 function buildProbe(){
   var pool=elites();if(!pool.length)return null;
   var base=pool[Math.floor(rnd()*Math.min(pool.length,8))];
@@ -206,7 +212,7 @@ function buildProbe(){
   for(var t=0;t<Math.min(8,cand.length)&&picked.length<2;t++){
     var kk=cand[t],a=JSON.parse(JSON.stringify(base.st)),b=JSON.parse(JSON.stringify(base.st));a.fmt=b.fmt=store.fmt;
     applyGene(a,kk,0);applyGene(b,kk,1);
-    if(visibleDiff(a,b)>=VIS_MIN)picked.push(kk);
+    if(visibleDiff(a,b)>=(VIS_FINE[kk]||VIS_MIN))picked.push(kk);
     else{store.invisible=store.invisible||{};store.invisible[kk]=(store.invisible[kk]||0)+1;
       if(store.invisible[kk]>=3){store.frozen[kk]=true;store.probeStatus[kk]='invisible';}}
   }
@@ -604,7 +610,7 @@ function ghPull(){
 }
 
 /* --- boot --- */
-store=load();
+store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
 else{
   var lastWH='',rt=0;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){
