@@ -23,7 +23,8 @@ var GLASS_KEYS={};['grefr','gspec','gscale','gamt','gthick','gdisp','gabs','glig
   'grim','gcaus','gcsoft','gprof','gtint','gtamt','gtexa','gtexs','grough','gssize','ganiso','gshsoft','gshtint','glass','genv','gtex'
   ].forEach(function(k){GLASS_KEYS[k]=1;});
 /* texture stage: everything that is about the surface rather than the colours and the layout */
-var TEX_KEYS={};['grain','gsize','gchroma','mott','mscale','xdet','warp','iter','oct','scale','dens','bands','depth','focus','relief','irreg','sep','flow','medium'
+/* flows and the medium reshape the whole picture, a fragment cannot show them: they stay with the background stage */
+var TEX_KEYS={};['grain','gsize','gchroma','mott','mscale'
   ].forEach(function(k){TEX_KEYS[k]=1;});
 function geneGroup(k){return GLASS_KEYS[k]?'glass':(TEX_KEYS[k]?'tex':'bg');}
 var CONT_LABEL={hue:'Оттенок',contrast:'Контраст палитры',sat:'Насыщенность',soft:'Резкость переходов',grain:'Зерно',vig:'Виньетка',
@@ -52,7 +53,7 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:7,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:8,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -97,6 +98,20 @@ function migrate(s){
       if(s.frozen)delete s.frozen[k];if(s.probeStatus)delete s.probeStatus[k];if(s.invisible)delete s.invisible[k];if(s.probeLog)delete s.probeLog[k];});
     D.p.flow=[0.5,0.5];D.p.medium=[0.5,0.5];
     s.focus='tex';s.pageItems=null;s.probe=null;s.lastProbe='';s.pageCrop=null;s.v=7;}
+  if(s.v<8){
+    /* flows, medium and fine detail go back to what the background stage had learned */
+    var FM=['warp','iter','oct','scale','dens','bands','depth','focus','relief','irreg','sep'];
+    var snap=null;(s.learnLog||[]).forEach(function(e){if(e.note==='bg stage closed'&&e.D)snap=e.D;});
+    var BGD={mu:{warp:0.504,iter:0.145,oct:0.484,scale:0.848,dens:0.854,bands:0.653,depth:0.261,focus:0.539,relief:0.5,irreg:0.392,sep:0.85},
+      sig:{warp:0.134,iter:0.083,oct:0.168,scale:0.225,dens:0.213,bands:0.069,depth:0.217,focus:0.047,relief:0.042,irreg:0.042,sep:0.041},
+      p:{flow:[0.914,0.086],medium:[0.744,0.256]}};
+    var src=snap||BGD;
+    FM.forEach(function(k){if(src.mu[k]!=null){D.mu[k]=src.mu[k];D.sig[k]=src.sig[k];}});
+    ['flow','medium'].forEach(function(k){if(src.p&&src.p[k])D.p[k]=src.p[k].slice();});
+    s.frozen=s.frozen||{};['irreg','sep','relief','focus','bands','depth','oct'].forEach(function(k){s.frozen[k]=1;});
+    FM.concat(['xdet']).forEach(function(k){if(s.probeLog)delete s.probeLog[k];if(s.probeStatus)delete s.probeStatus[k];if(s.invisible)delete s.invisible[k];});
+    if(s.probeStatus){['irreg','sep','relief','focus','bands','depth','oct'].forEach(function(k){s.probeStatus[k]='frozen';});}
+    D.mu.xdet=0;s.pageItems=null;s.probe=null;s.pageCrop=null;s.v=8;}
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -241,7 +256,6 @@ function probeCandidates(base){
     var tx=base.st.tex||{};
     if((k==='gsize'||k==='gchroma')&&!(base.st.grain>0.08))return false;
     if(k==='mscale'&&!(tx.mott>0.35))return false;
-    if(k==='xdet'&&!(base.st.flow.warp>0||base.st.flow.dens>0))return false;
     return true;});
 }
 /* 3×3 probe: rows = gene A (top→bottom: low→high), columns = gene B (left→right: low→high).
@@ -252,6 +266,7 @@ var VIS_FINE={grain:2.5,gtexa:2.5,grough:2.5,gtexs:2};
 function buildProbe(){
   var pool=elites();if(!pool.length)return null;
   var base=pool[Math.floor(rnd()*Math.min(pool.length,8))];
+  if(store.focus==='tex')base=plainBase({g:JSON.parse(JSON.stringify(base.g)),st:JSON.parse(JSON.stringify(base.st))});
   var tex=store.focus==='tex',crop=tex?pickCrop(base.st):null,cview=tex?cropView(crop,tileW,tileH):null;
   var last=(store.lastProbe||'').split('|');
   var cand=probeCandidates(base).filter(function(k){return last.indexOf(k)<0;});if(cand.length<2)return null;
@@ -422,18 +437,17 @@ function sampleBase(){
   var bgFav=store.favorites.filter(function(fv){return fv.g&&fv.g.c&&fv.st&&fv.g.f!=='tex'&&fv.g.f!=='glass'&&!(fv.st.glass&&fv.st.glass.on);});
   if(bgFav.length&&rnd()<0.3){var fv=bgFav[Math.floor(rnd()*Math.min(bgFav.length,30))];
     var st=JSON.parse(JSON.stringify(fv.st));st.fmt=store.fmt;st.seed=rnd();if(st.glass)st.glass.on=false;
-    return {g:JSON.parse(JSON.stringify(fv.g)),st:st};}
+    return plainBase({g:JSON.parse(JSON.stringify(fv.g)),st:st});}
   var D=store.D,D2={mu:D.mu,p:D.p,sig:{}};
   Object.keys(CONT).forEach(function(k){D2.sig[k]=geneGroup(k)==='bg'?D.sig[k]*0.6:D.sig[k];});
-  var g=sampleGenome(D2,false,'bg');return {g:g,st:stateFromGenome(g)};
+  var g=sampleGenome(D2,false,'bg');return plainBase({g:g,st:stateFromGenome(g)});
 }
 function applyTex(st,g){
-  st.grain=V(g,'grain');st.tex=texFromGenome(g);
-  var F=st.flow,on=g.k.flow==='on';
-  F.warp=on?V(g,'warp'):0;F.dens=on?V(g,'dens'):0;F.iter=Math.floor(V(g,'iter'));F.oct=Math.floor(V(g,'oct'));F.scale=V(g,'scale');F.bands=V(g,'bands');
-  var M=st.medium;M.depth=g.k.medium==='on'?V(g,'depth'):0;M.focus=V(g,'focus');M.relief=V(g,'relief');M.irreg=V(g,'irreg');M.sep=V(g,'sep');
+  st.grain=V(g,'grain');st.tex=texFromGenome(g);st.tex.xdet=0;
   return st;
 }
+/* a texture page's background: no flows, no medium (they reshape the whole picture and a fragment cannot show them) */
+function plainBase(b){b.g.k.flow='off';b.g.k.medium='off';b.st.flow.warp=0;b.st.flow.dens=0;b.st.medium.depth=0;if(b.st.glass)b.st.glass.on=false;return b;}
 function texItem(base,tg){
   var g=JSON.parse(JSON.stringify(base.g));g.f='tex';delete g.x;delete g.d;delete g.p;
   Object.keys(TEX_KEYS).forEach(function(k){if(CONT[k])g.c[k]=tg.c[k]!=null?tg.c[k]:r3(store.D.mu[k]);else g.k[k]=tg.k[k]||CATS[k][0];});
@@ -475,7 +489,7 @@ function pickCrop(st){
   return {cx:r3(pk.cx),cy:r3(pk.cy)};
 }
 /* the whole wallpaper as the full-screen view shows it, in device pixels; the fragment is a window of it, 1:1 */
-function dpr3(){return Math.min(window.devicePixelRatio||1,3);}
+function dpr3(){return Math.min((window.devicePixelRatio||1)/((typeof VIEW!=='undefined'&&VIEW.z)||1),3);}   /* real screen pixels per CSS pixel */
 function fullFit(fmt){var f=fmtOf(fmt),ar=f.w/f.h,W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h};}
 function cropView(crop,tw,th){
   var d=dpr3(),ff=fullFit(store.fmt),fw=Math.round(ff.w*d),fh=Math.round(ff.h*d),pw=Math.min(fw,Math.round(tw*d)),ph=Math.min(fh,Math.round(th*d));
@@ -575,7 +589,7 @@ function openPreview(st,idx){
   var f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
   var W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
   var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';$('pvImg').style.display='none';cv.style.display='';
-  drawTo(cv,st,w,h,Math.min(window.devicePixelRatio||1,3));
+  drawTo(cv,st,w,h,dpr3());
   $('pvLike').style.display=idx>=0?'':'none';
   if(idx>=0)$('pvLike').textContent=store.pageItems[idx].like?'✓ Нравится':'Нравится';
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
@@ -777,14 +791,16 @@ function viewDiag(){
   var app=$('app').getBoundingClientRect(),dm=['standalone','fullscreen','minimal-ui','browser'].filter(function(m){return window.matchMedia&&matchMedia('(display-mode: '+m+')').matches;})[0]||'?';
   return 'экран '+screen.width+'×'+screen.height+' · inner '+innerWidth+'×'+innerHeight+' · vv '+(window.visualViewport?Math.round(visualViewport.height)+'@'+Math.round(visualViewport.offsetTop):'-')+
     ' · doc '+document.documentElement.clientHeight+' · app '+Math.round(app.top)+'…'+Math.round(app.bottom)+' · safe '+Math.round(st)+'/'+Math.round(sb)+
-    ' · ns '+(navigator.standalone===undefined?'-':(navigator.standalone?1:0))+' · dm '+dm+' · dpr '+(window.devicePixelRatio||1);
+    ' · zoom '+Math.round(100/(VIEW.z||1))+'% · ns '+(navigator.standalone===undefined?'-':(navigator.standalone?1:0))+' · dm '+dm+' · dpr '+(window.devicePixelRatio||1);
 }
 function fitViewport(){
   var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
-  var sh=iw<=ih?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
-  /* iOS home-screen apps can get a viewport shorter than the screen by about the status-bar height: fill the real screen */
-  var h=(sa&&sh>ih&&sh-ih<=140)?sh:ih;
-  VIEW={w:iw,h:h,ih:ih,sa:sa};document.documentElement.style.setProperty('--appH',h+'px');
+  var port=iw<=ih,sw=port?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+  /* Safari page zoom (aA) also reaches the home-screen app: the window is wider than the screen in CSS pixels. Z converts */
+  var Z=iw>sw+2?iw/sw:1,shC=sh*Z;
+  /* iOS home-screen apps can get a window shorter than the screen by about the status-bar height: fill the real screen */
+  var h=(sa&&shC>ih+1&&shC-ih<=160*Z)?Math.round(shC):ih;
+  VIEW={w:iw,h:h,ih:ih,sa:sa,z:Z};document.documentElement.style.setProperty('--gapB',Math.max(0,h-ih)+'px');document.documentElement.style.setProperty('--appH',h+'px');
 }
 fitViewport();
 store=load();save();
