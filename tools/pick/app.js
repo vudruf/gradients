@@ -988,6 +988,71 @@ document.querySelectorAll('#rfPal button').forEach(function(b){b.onclick=functio
   document.addEventListener('keydown',function(e){if(!el.classList.contains('on'))return;if(e.key==='ArrowRight')rfStep(1);if(e.key==='ArrowLeft')rfStep(-1);if(e.key==='Escape')$('rfClose').onclick();});
 })();
 
+/* ===== «Обои»: the app opens straight into a full-screen picture, nothing written anywhere.
+   Drag sideways = Цвет ↔ Свет, drag up/down = Чисто ↔ Драма, tap = next version,
+   colour strip = hue, icon = save. Pinch is off; the fill zoom that removes the iOS black band stays. ===== */
+var WL={lastTouch:0,ord:null,ordSeed:null,quickT:0,raf:0,file:null,fileKey:'',prepT:0,padT:0,st:null};
+function wallFormat(){var sw=Math.min(screen.width,screen.height),sh=Math.max(screen.width,screen.height),best=FORMATS[0],bd=1e9;
+  FORMATS.forEach(function(f){var d=Math.abs(f.w/f.h-sw/sh)*10+Math.abs(f.w/3-sw)/100;if(d<bd){bd=d;best=f;}});return best.id;}
+function wallSettings(){var r=recipeSettings();if(r.i==null||r.i>=PER)r.i=0;return r;}
+function wallState(){var r=wallSettings();if(!WL.ord||WL.ordSeed!==r.page){WL.ord=parentOrder(r.page);WL.ordSeed=r.page;}
+  return recipeState(r,r.seeds[r.i],WL.ord[r.i%WL.ord.length]).st;}
+function wallFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,el=$('wall'),Wd=el.clientWidth||VIEW.w,H=el.clientHeight||VIEW.h,w=Wd,h=w/ar;if(h>H){h=H;w=h*ar;}
+  var q=(Wd/H)/ar;if(q>0.92&&q<1.09){var k=Math.max(Wd/w,H/h);w*=k;h*=k;}  /* nearly the screen's shape: cover it instead of leaving thin bars */
+  return {w:w,h:h,x:(Wd-w)/2,y:(H-h)/2};}
+function wallRender(quick){var cv=$('wCv'),ff=wallFit();cv.style.width=ff.w+'px';cv.style.height=ff.h+'px';cv.style.left=ff.x+'px';cv.style.top=ff.y+'px';
+  WL.st=wallState();try{drawTo(cv,WL.st,ff.w,ff.h,quick?1:Math.min(dpr3()*vvScale(),3.5));}catch(e){}
+  clearTimeout(WL.quickT);if(quick)WL.quickT=setTimeout(function(){wallRender(false);},280);else wallPrepare();}
+function wallQuick(){if(WL.raf)return;WL.raf=requestAnimationFrame(function(){WL.raf=0;wallRender(true);});}
+function wallKey(){var r=wallSettings();return [r.page,r.i,r.a1,r.a2,r.hueOff,r.pal,store.fmt].join('|');}
+/* the full-size PNG is prepared while you look, so the save icon hands it to the share sheet at once */
+function wallPrepare(){var key=wallKey();if(WL.fileKey===key&&WL.file)return;WL.file=null;$('wSave').classList.remove('ready');
+  clearTimeout(WL.prepT);WL.prepT=setTimeout(function(){if(wallKey()!==key)return;
+    var st=wallState(),f=fmtOf(store.fmt),c=document.createElement('canvas'),r;
+    try{r=makeRenderer(c,{preserveDrawingBuffer:true});r.draw(st,f.w,f.h);}catch(e){return;}
+    c.toBlob(function(blob){try{var ext=r.gl.getExtension('WEBGL_lose_context');if(ext)ext.loseContext();}catch(e){}
+      if(!blob||wallKey()!==key)return;
+      WL.file=new File([blob],'oboi-'+f.w+'x'+f.h+'.png',{type:'image/png'});WL.fileKey=key;$('wSave').classList.remove('busy');},'image/png');},900);}
+function wallSave(){
+  if(WL.file&&WL.fileKey===wallKey()){
+    if(navigator.canShare&&navigator.canShare({files:[WL.file]})){navigator.share({files:[WL.file]}).catch(function(){});return;}
+    var a=document.createElement('a');a.href=URL.createObjectURL(WL.file);a.download=WL.file.name;document.body.appendChild(a);a.click();a.remove();return;}
+  /* not ready yet: prepare now, the icon lights up when the next tap can save */
+  $('wSave').classList.add('busy');clearTimeout(WL.prepT);var key=wallKey();
+  setTimeout(function(){wallPrepare();var t=setInterval(function(){if(WL.file&&WL.fileKey===key){clearInterval(t);$('wSave').classList.remove('busy');$('wSave').classList.add('ready');}if(wallKey()!==key)clearInterval(t);},150);},0);}
+function wallNext(){var r=wallSettings();r.i++;if(r.i>=PER){r.page=newSeed();r.seeds=r.seeds.map(newSeed);r.i=0;}save();wallRender(true);}
+function wallPad(on){var r=wallSettings(),p=$('wPad');$('wDot').style.left=((r.a2+1)/2*100)+'%';$('wDot').style.top=((1-r.a1)/2*100)+'%';
+  clearTimeout(WL.padT);if(on)p.classList.add('on');else WL.padT=setTimeout(function(){p.classList.remove('on');},500);}
+function wallHueBar(){var stops=[];for(var h=60;h<=420;h+=30)stops.push(oklchToHex(0.62,0.13,h%360));$('wHue').style.background='linear-gradient(to right,'+stops.join(',')+')';$('wHue').value=wallSettings().hueOff;}
+function wallBoot(){
+  toast=function(){};                                  /* no text anywhere */
+  document.body.classList.add('wall');$('wall').classList.add('on');
+  store.fmt=wallFormat();var r=wallSettings();r.pal='own';save();
+  /* lock the zoom: none for the fingers, and the fill zoom when iOS gives a short window */
+  FILL=fillScale();if(VPM&&FILL>1){var S=FILL.toFixed(4);VPM.setAttribute('content','width=device-width,initial-scale='+S+',minimum-scale='+S+',maximum-scale='+S+',user-scalable=no,viewport-fit=cover');}
+  wallHueBar();wallRender(true);
+  var el=$('wall'),s=null;
+  el.addEventListener('touchstart',function(e){if(e.target.closest('#wBar'))return;if(e.touches.length>1){s=null;return;}
+    var t=e.touches[0],q=wallSettings();s={x:t.clientX,y:t.clientY,t:Date.now(),ax:null,a1:q.a1,a2:q.a2};},{passive:true});
+  el.addEventListener('touchmove',function(e){if(!s)return;if(e.touches.length>1){s=null;return;}e.preventDefault();
+    var t=e.touches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;if(!s.ax){if(Math.hypot(dx,dy)<10)return;s.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';}
+    var q=wallSettings();if(s.ax==='x')q.a2=clamp(s.a2+2*dx/(0.85*el.clientWidth),-1,1);else q.a1=clamp(s.a1-2*dy/(0.65*el.clientHeight),-1,1);
+    wallPad(true);wallQuick();},{passive:false});
+  el.addEventListener('touchend',function(e){WL.lastTouch=Date.now();if(!s)return;var t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y,ax=s.ax,tap=!ax&&Math.hypot(dx,dy)<10&&Date.now()-s.t<450;s=null;
+    if(tap){e.preventDefault();wallNext();return;}if(ax){save();wallPad(false);clearTimeout(WL.quickT);WL.quickT=setTimeout(function(){wallRender(false);},120);}},{passive:false});
+  /* mouse, for a computer */
+  var m=null;el.addEventListener('mousedown',function(e){if(e.target.closest('#wBar')||Date.now()-WL.lastTouch<1200)return;  /* phones also fire mouse events after a tap */var q=wallSettings();m={x:e.clientX,y:e.clientY,t:Date.now(),ax:null,a1:q.a1,a2:q.a2};});
+  window.addEventListener('mousemove',function(e){if(!m)return;var dx=e.clientX-m.x,dy=e.clientY-m.y;if(!m.ax){if(Math.hypot(dx,dy)<6)return;m.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';}
+    var q=wallSettings();if(m.ax==='x')q.a2=clamp(m.a2+2*dx/(0.85*el.clientWidth),-1,1);else q.a1=clamp(m.a1-2*dy/(0.65*el.clientHeight),-1,1);wallPad(true);wallQuick();});
+  window.addEventListener('mouseup',function(e){if(!m)return;var ax=m.ax,tap=!ax&&Date.now()-m.t<450;m=null;if(tap)wallNext();else if(ax){save();wallPad(false);wallRender(false);}});
+  $('wHue').addEventListener('input',function(){wallSettings().hueOff=parseFloat(this.value);wallQuick();});
+  $('wHue').addEventListener('change',function(){save();wallRender(false);});
+  $('wSave').addEventListener('click',wallSave);
+  window.addEventListener('resize',function(){fitViewport();setTimeout(function(){wallRender(false);},120);});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate();});
+  checkUpdate();
+}
+
 /* --- boot --- */
 var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
 /* what iOS reports about the window: one screenshot of the menu tells which number is off */
@@ -1030,11 +1095,12 @@ function zoomed(){return !!(window.visualViewport&&visualViewport.scale>FILL*1.0
 var trackRaf=0;
 function trackVV(){cancelAnimationFrame(trackRaf);trackRaf=requestAnimationFrame(function(){
   var v=window.visualViewport,z=!!(v&&v.scale>1.005);
-  ['rFull','pv'].forEach(function(id){var el=$(id);if(!el)return;
+  ['rFull','pv','wall'].forEach(function(id){var el=$(id);if(!el)return;
     el.classList.toggle('zfill',z&&el.classList.contains('on'));
     if(z&&el.classList.contains('on')){el.style.left=v.offsetLeft+'px';el.style.top=v.offsetTop+'px';el.style.width=v.width+'px';el.style.height=v.height+'px';el.style.right='auto';}
     else{el.style.left='';el.style.top='';el.style.width='';el.style.height='';el.style.right='';}});
-  if($('rFull').classList.contains('on'))rfRender(false);
+  if(window.WALL_MODE&&$('wall').classList.contains('on'))wallRender(false);
+  else if($('rFull').classList.contains('on'))rfRender(false);
   else if($('pv').classList.contains('on')&&$('pvCanvas').style.display!=='none')renderPv();});}
 if(window.visualViewport){visualViewport.addEventListener('resize',trackVV);visualViewport.addEventListener('scroll',trackVV);}
 function vvScale(){var v=window.visualViewport;return v&&v.scale>1.005?v.scale:1;}
@@ -1053,6 +1119,7 @@ function fitViewport(){
 fitViewport();
 store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
+else if(window.WALL_MODE){wallBoot();}
 else{
   /* page zoom (aA) and iOS window changes do not always send 'resize': check the geometry ourselves and relayout when it moved */
   var lastWH='',rt=0;

@@ -50,5 +50,11 @@ html=shell.replace('/*__ENGINE__*/',engine).replace('/*__APP__*/',app)
 _j.dump({'v':ver},open('version.json','w'))
 print('version',ver)
 open('index.html','w').write(html)
+# «Обои»: the same build opened in its own mode, its own name and icon
+_w=html.replace('<title>Градиенты · Отбор</title>','<title>Обои</title>',1)
+_w=_w.replace('<meta name="apple-mobile-web-app-title" content="Отбор">','<meta name="apple-mobile-web-app-title" content="Обои">',1)
+_w=_w.replace('<head>','<head><script>window.WALL_MODE=true</script>',1)
+assert 'WALL_MODE=true' in _w
+open('oboi.html','w').write(_w)
 open('/tmp/p.js','w').write(re.search(r'<script>(.*)</script>',html,re.S).group(1))
 print('built',len(html))
