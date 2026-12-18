@@ -663,7 +663,7 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:3,focus:'all',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:4,focus:'bg',unlock:false,fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -678,8 +678,20 @@ function migrate(s){
     if(s.pageItems&&s.pageItems.some(function(it){return oldGlass.indexOf(it.g.k.glass)>=0;}))s.pageItems=null;
     s.v=2;}
   if(s.v<3){s.v=3;}
+  if(s.v<4){if(s.focus!=='glass')s.focus='bg';s.v=4;}
+  if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
+/* how far the glass has converged: narrowed glass genes + a clear favourite glass type */
+function glassMaturity(D){
+  var ks=Object.keys(CONT).filter(function(k){return GLASS_KEYS[k];}),ms=0;
+  ks.forEach(function(k){ms+=D.sig[k];});ms/=ks.length;
+  var cont=clamp(1-(ms-0.08)/(0.3-0.08),0,1);
+  var p=D.p.glass.slice(1),sp=p.reduce(function(a,b){return a+b;},0),conc=clamp((Math.max.apply(null,p)/sp-0.25)/0.5,0,1);
+  return clamp(0.75*cont+0.25*conc,0,1);
+}
+var MATURE=0.6;
+function bothOpen(s){return !!(s.unlock||glassMaturity(s.D)>=MATURE);}
 function save(){try{localStorage.setItem('gradpick.v1',JSON.stringify(store));}catch(e){toast('Память браузера заполнена — сделайте экспорт');}}
 function load(){try{var s=JSON.parse(localStorage.getItem('gradpick.v1')||'null');if(s&&s.D)return migrate(s);}catch(e){}return newStore();}
 
@@ -688,7 +700,7 @@ function pickIdx(p){var r=rnd(),a=0;for(var i=0;i<p.length;i++){a+=p[i];if(r<=a)
 function r3(x){return Math.round(x*1000)/1000;}
 /* focus 'glass': everything but the glass stays at what was learned; only glass genes vary */
 function sampleGenome(D,explore,focus){
-  var fg=focus==='glass',g={c:{},k:{},x:explore?1:0};if(fg)g.f='glass';
+  var fg=focus==='glass',g={c:{},k:{},x:explore?1:0};g.f=focus||'bg';
   Object.keys(CONT).forEach(function(k){
     if(fg&&!GLASS_KEYS[k]){g.c[k]=r3(D.mu[k]);return;}
     var s=explore?Math.max(D.sig[k],0.4):D.sig[k],v=D.mu[k]+s*gauss();
@@ -700,6 +712,7 @@ function sampleGenome(D,explore,focus){
     if(explore){var n=p.length;p=p.map(function(q,i){return (fg&&k==='glass'&&i===0)?0:0.5*q+0.5/n;});}
     var sp=p.reduce(function(a,b){return a+b;},0);p=p.map(function(x){return x/sp;});
     g.k[k]=CATS[k][pickIdx(p)];});
+  if(focus==='bg')g.k.glass='off';
   return g;
 }
 function V(g,k){var r=CONT[k];return r[0]+(r[1]-r[0])*g.c[k];}
@@ -751,7 +764,7 @@ function updateDist(D,liked){
   if(!n){Object.keys(CONT).forEach(function(k){D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
   var a=Math.min(0.7,0.25+0.05*n);
   Object.keys(CONT).forEach(function(k){
-    var src=GLASS_KEYS[k]?liked:liked.filter(function(g){return g.f!=='glass';});
+    var src=liked.filter(function(g){return GLASS_KEYS[k]?(g.f!=='bg'&&g.k.glass!=='off'):g.f!=='glass';});
     var xs=src.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
     if(!xs.length)return;var n=xs.length;
     if(k==='hue'){
@@ -767,11 +780,11 @@ function updateDist(D,liked){
     D.sig[k]=clamp((1-a)*D.sig[k]+a*Math.max(sd,0.04),0.04,0.45);
   });
   Object.keys(CATS).forEach(function(k){
-    var src=GLASS_KEYS[k]?liked:liked.filter(function(g){return g.f!=='glass';});
+    var src=liked.filter(function(g){return GLASS_KEYS[k]?(k==='glass'?g.f!=='bg':(g.f!=='bg'&&g.k.glass!=='off')):g.f!=='glass';});
     if(!src.length)return;
     var opts=CATS[k],cnt=opts.map(function(){return 0.5;});
     src.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
-    if(k==='glass'&&!src.some(function(g){return g.f!=='glass';})){
+    if(k==='glass'&&!src.some(function(g){return g.f!=='glass'&&g.f!=='bg';})){
       /* only focus pages: they never show 'no glass', so keep its share and redistribute the rest */
       var pOff=D.p.glass[0],rest=1-pOff,cs=0;for(var i=1;i<cnt.length;i++)cs+=cnt[i];
       var np=[pOff];for(i=1;i<cnt.length;i++)np.push(Math.max(0.03,((1-a)*D.p.glass[i]/rest+a*cnt[i]/cs)*rest));
@@ -848,7 +861,7 @@ function buildPage(){
 }
 function updateHeader(){
   var n=store.pageItems?store.pageItems.filter(function(x){return x.like;}).length:0;
-  $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+(store.focus==='glass'?' · фокус: стекло':'');
+  $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+({bg:' · фон',glass:' · стекло',both:' · вместе'}[store.focus]||'');
   $('send').textContent=n?('Отправить · '+n):'Отправить';
 }
 function attachTile(el,i){
@@ -921,8 +934,12 @@ function openSheet(title,html){$('shTitle').textContent=title;$('shBody').innerH
 $('shClose').onclick=function(){$('sheet').classList.remove('on');};
 $('menu').onclick=function(){
   var fm=FORMATS.map(function(f){return '<button class="btn'+(f.id===store.fmt?' on':'')+'" data-fm="'+f.id+'">'+f.name+'</button>';}).join('');
-  var fc='<div class="row wrapr"><span class="muted">Фокус:</span><button class="btn'+(store.focus!=='glass'?' on':'')+'" data-fc="all">Всё</button>'+
-    '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button></div>';
+  var mat=Math.round(glassMaturity(store.D)*100),open=bothOpen(store);
+  var fc='<div class="row wrapr"><span class="muted">Режим:</span>'+
+    '<button class="btn'+(store.focus==='bg'?' on':'')+'" data-fc="bg">Фон</button>'+
+    '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button>'+
+    '<button class="btn'+(store.focus==='both'?' on':'')+'" data-fc="both"'+(open?'':' disabled')+'>Вместе'+(open?'':' 🔒')+'</button></div>'+
+    '<p class="muted">Зрелость стекла: <b>'+mat+'%</b>'+(open?' — режим «Вместе» открыт.':' — «Вместе» откроется с '+Math.round(MATURE*100)+'%.')+'</p>';
   openSheet('Меню','<div class="row wrapr">'+fm+'</div>'+fc+
     '<div class="row wrapr"><button class="btn" id="mFav">Избранное ('+store.favorites.length+')</button><button class="btn" id="mLearn">Что выучено</button>'+
     '<button class="btn" id="mExport">Экспорт для анализа</button></div>'+
@@ -931,9 +948,9 @@ $('menu').onclick=function(){
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
-  document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc)return;
+  document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc||b.disabled)return;
     store.focus=b.dataset.fc;store.pageItems=null;save();$('sheet').classList.remove('on');buildPage();
-    toast(store.focus==='glass'?'Фокус на стекле: фон общий, меняется только стекло':'Фокус снят: меняется всё');};});
+    toast({bg:'Режим «Фон»: стекла нет, учится фон',glass:'Режим «Стекло»: фон общий, меняется только стекло',both:'Режим «Вместе»: стекло и фон вместе'}[store.focus]);};});
   $('mFav').onclick=showFavorites;$('mLearn').onclick=showLearned;$('mExport').onclick=doExport;
   $('mReset').onclick=function(){if(this.dataset.c){var keepFav=store.favorites,fmt0=store.fmt;store=newStore();store.favorites=keepFav;store.fmt=fmt0;store.brainT=Date.now();save();pushBrain();
     $('sheet').classList.remove('on');buildPage();toast('Обучение сброшено, избранное сохранено');}else{this.dataset.c=1;this.textContent='Точно сбросить?';}};
@@ -956,7 +973,7 @@ function showLearned(){
     return '<div class="lr"><span>'+CONT_LABEL[k]+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}).join('');
   var cats=Object.keys(CATS).map(function(k){return '<div class="lr"><span>'+CAT_LABEL[k]+'</span><div class="cats">'+
     CATS[k].map(function(o,i){return '<em style="opacity:'+(0.35+0.65*Math.min(1,D.p[k][i]*2))+'">'+OPT_LABEL[o]+' '+Math.round(D.p[k][i]*100)+'%</em>';}).join('')+'</div></div>';}).join('');
-  openSheet('Что выучено',cats+rows+'<p class="muted">Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
+  openSheet('Что выучено','<p>Зрелость стекла: <b>'+Math.round(glassMaturity(D)*100)+'%</b></p>'+cats+rows+'<p class="muted">Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
 }
 function doExport(){
   var data={app:'gradients-pick',version:1,exportedAt:new Date().toISOString(),format:store.fmt,series:store.series-1,
@@ -970,7 +987,7 @@ function doExport(){
 
 /* --- sync with the artifact database (Claude reads it for the evolution analysis) --- */
 var db=null,dl=null;
-function brainDoc(){return {v:store.v||2,D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
+function brainDoc(){return {v:store.v||2,unlock:!!store.unlock,D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
 function pushBrain(){if(!db)return;db.doc('state/brain').set(brainDoc()).catch(function(){});}
 function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t).set(rec).catch(function(){});}
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
@@ -985,7 +1002,7 @@ function connectDb(){
       var r=snap.exists?snap.data():null;
       if(r&&r.D&&(r.t||0)>(store.brainT||0)){
         store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;
-        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;store.v=r.v||1;migrate(store);save();buildPage();
+        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;migrate(store);save();buildPage();
         toast('Обучение подтянуто из облака');
       }else if(!r)pushBrain();
     }).catch(function(){});
