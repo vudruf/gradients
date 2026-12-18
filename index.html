@@ -588,25 +588,30 @@ $('previewBtn').onclick=function(){var on=stage.classList.toggle('preview');this
 $('hide').onclick=function(){document.body.classList.add('hidden-ui');};
 
 /* ---------- auto: palette ---------- */
-function harmonyHue(type,H,i,n){
-  var o;
-  if(type==='analog')o=[-30,0,30][i%3]+(rnd()-0.5)*8;
-  else if(type==='compl')o=((n>=2&&i===n-1)||i%3===2)?180+(rnd()-0.5)*10:(rnd()-0.5)*14;
-  else if(type==='triad')o=[0,120,240][i%3]+(rnd()-0.5)*8;
-  else o=(rnd()-0.5)*16;
-  return H+o;
-}
+/* each call gives a noticeably different variant inside the chosen harmony and near the chosen hue:
+   hue drift, harmony spread, which tones get the accent hue, chroma level and lightness spread are all re-rolled */
 function genPalette(m,A,lockedLs){
-  var k=A.contrast,H=A.hue,total=m+lockedLs.length;
+  var k=A.contrast,H=A.hue+(rnd()-0.5)*36,total=m+lockedLs.length,i;
   var hasLight=lockedLs.some(function(L){return L>0.8;});
   var darkHave=lockedLs.filter(function(L){return L<0.2;}).length;
   var nLight=hasLight?0:1,nDark=Math.max(0,(total>=6?2:1)-darkHave);
   if(nLight+nDark>m){nLight=Math.min(nLight,m);nDark=Math.max(0,m-nLight);}
-  var nMid=m-nLight-nDark,out=[],i;
-  for(i=0;i<nDark;i++)out.push(oklchToHex(lerp(0.30,0.05,k)+rnd()*0.04,0.015+rnd()*0.035,H+(rnd()-0.5)*20));
+  var nMid=m-nLight-nDark,hues=[];
+  if(A.harm==='analog'){var sp=20+rnd()*25;for(i=0;i<nMid;i++)hues.push(H+[-sp,0,sp][i%3]+(rnd()-0.5)*6);}
+  else if(A.harm==='compl'){
+    var nAcc=Math.max(1,Math.round(rnd()*nMid/2));if(nMid>=2)nAcc=Math.min(nAcc,nMid-1);
+    var acc=H+180+(rnd()-0.5)*60;
+    for(i=0;i<nMid;i++)hues.push(i<nAcc?acc+(rnd()-0.5)*10:H+(rnd()-0.5)*14);}
+  else if(A.harm==='triad'){var rot=Math.floor(rnd()*3),step=120+(rnd()-0.5)*24;
+    for(i=0;i<nMid;i++)hues.push(H+((i+rot)%3)*step+(rnd()-0.5)*8);}
+  else{for(i=0;i<nMid;i++)hues.push(H+(rnd()-0.5)*24);}
+  shuffle(hues);
+  var accH=hues.length?hues[Math.floor(rnd()*hues.length)]:H;
+  var cMax=0.08+rnd()*0.12,out=[];
+  for(i=0;i<nDark;i++)out.push(oklchToHex(lerp(0.30,0.05,k)+rnd()*0.05,0.01+rnd()*0.04,rnd()<0.3?accH:H+(rnd()-0.5)*20));
   for(i=0;i<nMid;i++){var t=nMid===1?0.5:i/(nMid-1);
-    out.push(oklchToHex(clamp(lerp(0.48-0.18*k,0.5+0.2*k,t)+(rnd()-0.5)*0.05,0.1,0.92),0.10+rnd()*0.09,harmonyHue(A.harm,H,i,nMid)));}
-  for(i=0;i<nLight;i++)out.push(oklchToHex(lerp(0.78,0.975,k),0.01+0.03*rnd(),H));
+    out.push(oklchToHex(clamp(lerp(0.48-0.18*k,0.5+0.2*k,t)+(rnd()-0.5)*0.1,0.1,0.92),cMax*(0.55+0.45*rnd()),hues[i]));}
+  for(i=0;i<nLight;i++)out.push(oklchToHex(lerp(0.78,0.975,k),rnd()*0.05,rnd()<0.5?H:accH));
   return out;
 }
 function applyPalette(colors){
