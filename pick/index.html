@@ -766,7 +766,21 @@ function glassMaturity(D){
 }
 var MATURE=0.6;
 function bothOpen(s){return !!(s.unlock||glassMaturity(s.D)>=MATURE);}
-function save(){try{localStorage.setItem('gradpick.v1',JSON.stringify(store));}catch(e){toast('Память браузера заполнена — сделайте экспорт');}}
+/* the phone keeps only what it needs; with a GitHub key every page is already stored there */
+function trimStore(hard){
+  if(!store)return;var tok=false;try{tok=!!ghToken();}catch(e){}
+  var H=hard?5:(tok?20:100);if(store.history&&store.history.length>H)store.history=store.history.slice(-H);
+  var L=hard?5:20;if(store.learnLog&&store.learnLog.length>L){var notes=store.learnLog.filter(function(e){return e.note;});
+    store.learnLog=notes.slice(-2).concat(store.learnLog.filter(function(e){return !e.note;}).slice(-L));}
+  var S=hard?15:30;if(store.survivors&&store.survivors.length>S)store.survivors.length=S;
+  var F=hard?25:40,cnt={};store.favorites=(store.favorites||[]).filter(function(fv){var m=favMode(fv);cnt[m]=(cnt[m]||0)+1;return cnt[m]<=F;});
+  if(store.pairLog&&store.pairLog.length>200)store.pairLog=store.pairLog.slice(-200);
+}
+function save(){
+  try{trimStore(false);localStorage.setItem('gradpick.v1',JSON.stringify(store));return;}catch(e){}
+  try{trimStore(true);localStorage.setItem('gradpick.v1',JSON.stringify(store));}
+  catch(e){toast('Память телефона заполнена — обучение сохраняется в GitHub');}
+}
 function load(){try{var s=JSON.parse(localStorage.getItem('gradpick.v1')||'null');if(s&&s.D)return migrate(s);}catch(e){}return newStore();}
 
 function gauss(){var u=1-rnd(),v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
@@ -1196,7 +1210,7 @@ function updateHeader(){
   $('send').textContent=markMode()==='rej'?(nr?('Отправить · ✕'+nr):'Всё подходит →'):(n?('Отправить · '+n):'Отправить');updateSeg();
 }
 function favMode(fv){return (fv.g&&fv.g.f==='tex')?'tex':((fv.st&&fv.st.glass&&fv.st.glass.on)?'glass':'bg');}
-function trimFavorites(){var cnt={};store.favorites=store.favorites.filter(function(fv){var m=favMode(fv);cnt[m]=(cnt[m]||0)+1;return cnt[m]<=50;});}
+function trimFavorites(){var cnt={};store.favorites=store.favorites.filter(function(fv){var m=favMode(fv);cnt[m]=(cnt[m]||0)+1;return cnt[m]<=40;});}
 /* marking: 'like' picks the best, 'rej' strikes out what does not fit (default in the texture stage) */
 function markMode(){store.markModes=store.markModes||{};return store.markModes[store.focus]||(store.focus==='tex'?'rej':'like');}
 function updateSeg(){var m=markMode();document.querySelectorAll('#markSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mk')===m);});}
@@ -1253,7 +1267,7 @@ $('send').onclick=function(){
     store.survivors=store.survivors||[];
     items.forEach(function(it){if(it.rej)return;var g=JSON.parse(JSON.stringify(it.g));g.w=W_ACC;store.seriesLiked.push(g);
       store.survivors.unshift({st:it.st,g:it.g,t:Date.now()});});
-    if(store.survivors.length>40)store.survivors.length=40;}
+    if(store.survivors.length>30)store.survivors.length=30;}
   store.probe=null;
   trimFavorites();
   store.pageItems=null;
@@ -1424,7 +1438,7 @@ function ghPut(path,obj,msg){return ensureBranch().then(function(){return ghReq(
   .then(function(cur){var body={message:msg,content:b64(JSON.stringify(obj)),branch:GH.branch};if(cur&&cur.sha)body.sha=cur.sha;
     return ghReq('PUT','/contents/'+path,body);});}
 function ghStatus(t){store.ghStatus=t;try{save();}catch(e){}var el=document.getElementById('ghSt');if(el)el.textContent=t;}
-function ghBrain(){var b=brainDoc();b.favorites=store.favorites.slice(0,40);return b;}
+function ghBrain(){var b=brainDoc(),by={};b.favorites=store.favorites.filter(function(fv){var m=favMode(fv);by[m]=(by[m]||0)+1;return by[m]<=20;});return b;}
 /* pages go up in batches of 3 (and at the end of a series), then the model state */
 function ghFlush(force){
   if(inArtifact()||!ghToken()||ghBusy)return;
@@ -1440,7 +1454,9 @@ function ghFlush(force){
 function ghPull(){
   if(inArtifact()||!ghToken())return;
   ghGet('pick/brain.json').then(function(r){
-    if(r&&r.D&&(r.t||0)>(store.brainT||0)){
+    /* never let a fresh or behind window overwrite a further-trained model */
+    var ahead=r&&((r.series||0)*100+(r.page||0))>((store.series||0)*100+(store.page||0));
+    if(r&&r.D&&(ahead||(r.t||0)>(store.brainT||0))){
       store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;store.seriesLiked=(r.seriesLiked||[]).slice();
       store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;
       store.frozen=r.frozen||{};store.probeLog=r.probeLog||{};store.probeStatus=r.probeStatus||{};store.invisible=r.invisible||{};
@@ -1453,7 +1469,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.18-1905';
+var APP_VERSION='2026.12.18-1920';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
