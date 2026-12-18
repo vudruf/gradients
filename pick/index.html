@@ -35,10 +35,14 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .row{display:flex;align-items:center;gap:8px;margin:8px 0}.wrapr{flex-wrap:wrap}
 .muted{color:var(--muted);font-size:13px}
 #pv,#sheet{position:fixed;inset:0;display:none;z-index:10}
-#pv{background:rgba(0,0,0,.95);flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+#pv{background:#000;align-items:center;justify-content:center}
 #pv.on{display:flex}
-#pv canvas,#pv img{border-radius:14px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
-#pvHint{margin:0;text-align:center;color:var(--muted);font-size:13px;max-width:420px;min-height:1em}
+#pv canvas,#pv img{display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#pvCtl{position:absolute;left:0;right:0;bottom:0;padding:14px 12px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(to top,rgba(0,0,0,.75),rgba(0,0,0,0));display:none;flex-direction:column;align-items:center;gap:8px}
+#pv.ctl #pvCtl{display:flex}
+#pvHint{margin:0;text-align:center;color:#ddd;font-size:13px;max-width:420px;min-height:1em}
+.ghbox{margin:10px 0;padding:10px;border-radius:12px;background:rgba(255,255,255,.05)}
+#ghTok{flex:1;min-width:0;background:rgba(255,255,255,.08);border:1px solid var(--line);color:#fff;border-radius:10px;padding:8px 10px;font:14px ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
 #sheet{background:rgba(0,0,0,.5)}
 #sheet.on{display:block}
 #sheetCard{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;background:#1c1c1e;border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px)}
@@ -65,12 +69,14 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 </div>
 <div id="pv">
   <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">
-  <p id="pvHint"></p>
-  <div class="row wrapr" style="justify-content:center">
-    <button class="btn" id="pvLike">Нравится</button>
-    <button class="btn primary" id="pvSave">Сохранить PNG</button>
-    <button class="btn primary" id="pvShare" style="display:none">Сохранить в Фото</button>
-    <button class="btn" id="pvClose">Закрыть</button>
+  <div id="pvCtl">
+    <p id="pvHint"></p>
+    <div class="row wrapr" style="justify-content:center;margin:0">
+      <button class="btn" id="pvLike">Нравится</button>
+      <button class="btn primary" id="pvSave">Сохранить PNG</button>
+      <button class="btn primary" id="pvShare" style="display:none">Сохранить в Фото</button>
+      <button class="btn" id="pvClose">Закрыть</button>
+    </div>
   </div>
 </div>
 <div id="sheet"><div id="sheetCard"><div id="shHead"><div id="shTitle"></div><button class="btn" id="shClose">Готово</button></div><div id="shBody"></div></div></div>
@@ -809,30 +815,33 @@ function probeCandidates(base){
     if(GLASS_KEYS[k]&&!(base.st.glass&&base.st.glass.on))return false;
     return true;});
 }
+/* 3×3 probe: rows = gene A (top→bottom: low→high), columns = gene B (left→right: low→high).
+   Big steps (0, ½, 1 of the range) and two answers per tap, plus how the two act together. */
+var PROBE_LEVELS=[0,0.5,1],VIS_MIN=6;
 function buildProbe(){
   var pool=elites();if(!pool.length)return null;
   var base=pool[Math.floor(rnd()*Math.min(pool.length,8))];
-  var cand=probeCandidates(base).filter(function(k){return k!==store.lastProbe;});if(!cand.length)return null;
+  var last=(store.lastProbe||'').split('|');
+  var cand=probeCandidates(base).filter(function(k){return last.indexOf(k)<0;});if(cand.length<2)return null;
   cand.sort(function(a,b){
     function sc(k){var n=(store.probeLog[k]||[]).length;return store.D.sig[k]*(1-Math.min(1,n/3))+rnd()*0.04;}
     return sc(b)-sc(a);});
-  /* visibility check: render the two extremes small and compare; an invisible gene wastes a probe page */
-  var k=null;
-  for(var t=0;t<Math.min(5,cand.length)&&!k;t++){
+  var picked=[];
+  for(var t=0;t<Math.min(8,cand.length)&&picked.length<2;t++){
     var kk=cand[t],a=JSON.parse(JSON.stringify(base.st)),b=JSON.parse(JSON.stringify(base.st));a.fmt=b.fmt=store.fmt;
     applyGene(a,kk,0);applyGene(b,kk,1);
-    if(visibleDiff(a,b)>=3)k=kk;
+    if(visibleDiff(a,b)>=VIS_MIN)picked.push(kk);
     else{store.invisible=store.invisible||{};store.invisible[kk]=(store.invisible[kk]||0)+1;
       if(store.invisible[kk]>=3){store.frozen[kk]=true;store.probeStatus[kk]='invisible';}}
   }
-  if(!k)return null;
-  var items=[];
-  for(var i=0;i<PER;i++){var u=i/(PER-1);
-    var g=JSON.parse(JSON.stringify(base.g));g.f=store.focus;g.p=k;delete g.x;delete g.d;g.c[k]=r3(u);
-    var st=JSON.parse(JSON.stringify(base.st));st.fmt=store.fmt;applyGene(st,k,u);
-    items.push({g:g,st:st,like:false});}
-  store.lastProbe=k;
-  return {gene:k,items:items};
+  if(picked.length<2)return null;
+  var ka=picked[0],kb=picked[1],items=[];
+  PROBE_LEVELS.forEach(function(ua){PROBE_LEVELS.forEach(function(ub){
+    var g=JSON.parse(JSON.stringify(base.g));g.f=store.focus;g.p=ka+'|'+kb;delete g.x;delete g.d;g.c[ka]=ua;g.c[kb]=ub;
+    var st=JSON.parse(JSON.stringify(base.st));st.fmt=store.fmt;applyGene(st,ka,ua);applyGene(st,kb,ub);
+    items.push({g:g,st:st,like:false});});});
+  store.lastProbe=ka+'|'+kb;
+  return {gene:{a:ka,b:kb},items:items};
 }
 var vc1=document.createElement('canvas');
 function smallPixels(st){var w=40,h=Math.round(40*(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).h/(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).w);
@@ -966,6 +975,7 @@ function pump(){
 function buildPage(){
   /* a page generated in another mode (or by an older version) is regenerated for the current mode */
   if(store.pageItems&&store.pageItems.some(function(it){return (it.g.f||'all')!==store.focus;}))store.pageItems=null;
+  if(store.pageItems&&typeof store.probe==='string'){store.pageItems=null;store.probe=null;}
   if(!store.pageItems){
     store.probe=null;
     var pr=(store.page%PROBE_EVERY===0)?buildProbe():null;
@@ -999,7 +1009,7 @@ function buildPage(){
 function updateHeader(){
   var n=store.pageItems?store.pageItems.filter(function(x){return x.like;}).length:0;
   $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+({bg:' · фон',glass:' · стекло',both:' · вместе'}[store.focus]||'');
-  var pb=$('probeBar');if(store.probe){pb.textContent='Проба: '+CONT_LABEL[store.probe]+' · мин → макс';pb.style.display='';}
+  var pb=$('probeBar');if(store.probe&&store.probe.a){pb.textContent='Проба ↓ '+CONT_LABEL[store.probe.a]+'  ·  → '+CONT_LABEL[store.probe.b];pb.style.display='';}
   else pb.style.display='none';
   $('send').textContent=n?('Отправить · '+n):'Отправить';
 }
@@ -1014,12 +1024,15 @@ function attachTile(el,i){
 }
 $('send').onclick=function(){
   var items=store.pageItems||[];
-  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,probe:store.probe||null,
+  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,probe:(store.probe&&store.probe.a)?store.probe:null,
     items:items.map(function(it){return {g:it.g,like:it.like?1:0,z:feats(it.st)};})};
-  store.history.push(rec);pushPage(rec);
-  if(store.probe){
-    var us=items.filter(function(it){return it.like;}).map(function(it){return it.g.c[store.probe];});
-    (store.probeLog[store.probe]=store.probeLog[store.probe]||[]).push({u:us.length?r3(us.reduce(function(a,b){return a+b;},0)/us.length):null,n:us.length,t:Date.now()});
+  store.history.push(rec);pushPage(rec);(store.ghQueue=store.ghQueue||[]).push(rec);
+  if(store.probe&&store.probe.a){
+    var lk=items.filter(function(it){return it.like;});
+    [store.probe.a,store.probe.b].forEach(function(k){
+      var us=lk.map(function(it){return it.g.c[k];});
+      (store.probeLog[k]=store.probeLog[k]||[]).push({u:us.length?r3(us.reduce(function(a,b){return a+b;},0)/us.length):null,n:us.length,t:Date.now()});});
+    (store.pairLog=store.pairLog||[]).push({a:store.probe.a,b:store.probe.b,picks:lk.map(function(it){return [it.g.c[store.probe.a],it.g.c[store.probe.b]];}),t:Date.now()});
   }
   items.forEach(function(it){if(it.like){if(!store.probe)store.seriesLiked.push(it.g);
     store.favorites.unshift({st:it.st,g:it.g,t:Date.now()});}});
@@ -1031,9 +1044,9 @@ $('send').onclick=function(){
     var srec={series:store.series,liked:res.n,before:res.before,D:JSON.parse(JSON.stringify(store.D)),t:Date.now()};
     store.learnLog.push({series:store.series,liked:res.n,D:srec.D,t:srec.t});pushSeries(srec);
     var html=summaryHTML(res,store.D)+(probeNotes.length?'<p><b>Пробы:</b><br>'+probeNotes.join('<br>')+'</p>':'');
-    store.series++;store.page=1;store.seriesLiked=[];store.brainT=Date.now();save();pushBrain();
+    store.series++;store.page=1;store.seriesLiked=[];store.brainT=Date.now();save();pushBrain();ghFlush(true);
     openSheet('Серия '+(store.series-1)+' завершена',html+'<p class="muted">Следующая серия строится уже на обновлённых настройках.</p>');
-  }else{store.page++;store.brainT=Date.now();save();pushBrain();}
+  }else{store.page++;store.brainT=Date.now();save();pushBrain();ghFlush(false);}
   window.scrollTo(0,0);buildPage();
 };
 
@@ -1042,15 +1055,16 @@ var pvState=null,pvIdx=-1,pvFile=null;
 function openPreview(st,idx){
   pvState=st;pvIdx=idx;pvFile=null;
   var f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
-  var W=window.innerWidth-24,H=window.innerHeight*0.72,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
+  var W=window.innerWidth,H=window.innerHeight,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
   var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';$('pvImg').style.display='none';cv.style.display='';
   drawTo(cv,st,w,h);
   $('pvLike').style.display=idx>=0?'':'none';
   if(idx>=0)$('pvLike').textContent=store.pageItems[idx].like?'✓ Нравится':'Нравится';
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
-  $('pv').classList.add('on');
+  $('pv').classList.add('on');$('pv').classList.add('ctl');
 }
 $('pvClose').onclick=function(){$('pv').classList.remove('on');};
+['pvCanvas','pvImg'].forEach(function(id){$(id).addEventListener('click',function(){$('pv').classList.toggle('ctl');});});
 $('pvLike').onclick=function(){if(pvIdx<0)return;var it=store.pageItems[pvIdx];it.like=!it.like;
   this.textContent=it.like?'✓ Нравится':'Нравится';document.querySelectorAll('.tile')[pvIdx].classList.toggle('sel',it.like);save();updateHeader();};
 $('pvSave').onclick=function(){
@@ -1087,6 +1101,9 @@ $('menu').onclick=function(){
   openSheet('Меню','<div class="row wrapr">'+fm+'</div>'+fc+
     '<div class="row wrapr"><button class="btn" id="mFav">Избранное ('+store.favorites.length+')</button><button class="btn" id="mLearn">Что выучено</button>'+
     '<button class="btn" id="mExport">Экспорт для анализа</button></div>'+
+    (inArtifact()?'':'<div class="ghbox"><div class="muted">Синхронизация с Claude через GitHub</div>'+
+      '<div class="row"><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" value="'+(ghToken()?'••••••••':'')+'">'+
+      '<button class="btn" id="ghSave">Сохранить</button></div><div class="muted" id="ghSt">'+(ghToken()?(store.ghStatus||'ключ задан'):'ключ не задан')+'</div></div>')+
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
     '<p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
@@ -1095,6 +1112,10 @@ $('menu').onclick=function(){
   document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc||b.disabled)return;
     store.focus=b.dataset.fc;store.pageItems=null;save();$('sheet').classList.remove('on');buildPage();
     toast({bg:'Режим «Фон»: стекла нет, учится фон',glass:'Режим «Стекло»: фон общий, меняется только стекло',both:'Режим «Вместе»: стекло и фон вместе'}[store.focus]);};});
+  if($('ghSave'))$('ghSave').onclick=function(){var v=$('ghTok').value.trim();
+    if(!v||v.indexOf('•')>=0){toast('Вставьте ключ');return;}
+    try{localStorage.setItem('gradpick.ghtoken',v);}catch(e){}ghBranchOk=false;ghStatus('проверяю…');$('ghTok').value='••••••••';
+    ensureBranch().then(function(){ghPull();}).catch(function(e){ghStatus('ошибка: '+e.message);setSync('GitHub ⚠︎');});};
   $('mFav').onclick=showFavorites;$('mLearn').onclick=showLearned;$('mExport').onclick=doExport;
   $('mReset').onclick=function(){if(this.dataset.c){var keepFav=store.favorites,fmt0=store.fmt;store=newStore();store.favorites=keepFav;store.fmt=fmt0;store.brainT=Date.now();save();pushBrain();
     $('sheet').classList.remove('on');buildPage();toast('Обучение сброшено, избранное сохранено');}else{this.dataset.c=1;this.textContent='Точно сбросить?';}};
@@ -1132,13 +1153,13 @@ function doExport(){
 
 /* --- sync with the artifact database (Claude reads it for the evolution analysis) --- */
 var db=null,dl=null;
-function brainDoc(){return {v:store.v||2,unlock:!!store.unlock,frozen:store.frozen,probeLog:store.probeLog,probeStatus:store.probeStatus,invisible:store.invisible||{},D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
+function brainDoc(){return {v:store.v||2,focus:store.focus,unlock:!!store.unlock,frozen:store.frozen,probeLog:store.probeLog,probeStatus:store.probeStatus,invisible:store.invisible||{},pairLog:(store.pairLog||[]).slice(-60),D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
 function pushBrain(){if(!db)return;db.doc('state/brain').set(brainDoc()).catch(function(){});}
 function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t).set(rec).catch(function(){});}
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
 function setSync(t){$('sync').textContent=t;}
 function connectDb(){
-  if(!(window.claude&&typeof window.claude.use==='function')){setSync('локально');return;}
+  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':'локально');ghPull();return;}
   window.claude.use('downloads').then(function(d){dl=d;}).catch(function(){});
   window.claude.use('db').then(function(d){
     if(!d){setSync('локально');return;}
@@ -1152,6 +1173,58 @@ function connectDb(){
       }else if(!r)pushBrain();
     }).catch(function(){});
   }).catch(function(){setSync('локально');});
+}
+
+/* --- GitHub sync: the home-screen version sends its data to the repo's 'data' branch, where Claude reads it.
+   The key is entered once in the menu and stays only on this device. --- */
+var GH={owner:'vudruf',repo:'gradients',branch:'data'},ghBranchOk=false,ghBusy=false;
+function inArtifact(){return !!(window.claude&&typeof window.claude.use==='function');}
+function ghToken(){try{return localStorage.getItem('gradpick.ghtoken')||'';}catch(e){return '';}}
+function ghReq(method,path,body){var t=ghToken();if(!t)return Promise.reject(new Error('ключ не задан'));
+  return fetch('https://api.github.com/repos/'+GH.owner+'/'+GH.repo+path,{method:method,cache:'no-store',
+    headers:{'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
+    body:body?JSON.stringify(body):undefined}).then(function(r){
+      if(r.status===404&&method==='GET')return null;
+      if(!r.ok)return r.text().then(function(x){throw new Error(r.status===401?'ключ не принят':r.status===403?'у ключа нет прав на запись':(r.status+' '+x.slice(0,80)));});
+      return r.json();});}
+function b64(s){return btoa(unescape(encodeURIComponent(s)));}
+function unb64(s){return decodeURIComponent(escape(atob(s.replace(/\n/g,''))));}
+function ensureBranch(){if(ghBranchOk)return Promise.resolve();
+  return ghReq('GET','/git/ref/heads/'+GH.branch).then(function(r){if(r){ghBranchOk=true;return;}
+    return ghReq('GET','/git/ref/heads/main').then(function(m){return ghReq('POST','/git/refs',{ref:'refs/heads/'+GH.branch,sha:m.object.sha});})
+      .then(function(){ghBranchOk=true;});});}
+function ghGet(path){return ensureBranch().then(function(){return ghReq('GET','/contents/'+path+'?ref='+GH.branch);})
+  .then(function(cur){return cur&&cur.content?JSON.parse(unb64(cur.content)):null;});}
+function ghPut(path,obj,msg){return ensureBranch().then(function(){return ghReq('GET','/contents/'+path+'?ref='+GH.branch);})
+  .then(function(cur){var body={message:msg,content:b64(JSON.stringify(obj)),branch:GH.branch};if(cur&&cur.sha)body.sha=cur.sha;
+    return ghReq('PUT','/contents/'+path,body);});}
+function ghStatus(t){store.ghStatus=t;try{save();}catch(e){}var el=document.getElementById('ghSt');if(el)el.textContent=t;}
+function ghBrain(){var b=brainDoc();b.favorites=store.favorites.slice(0,40);return b;}
+/* pages go up in batches of 3 (and at the end of a series), then the model state */
+function ghFlush(force){
+  if(inArtifact()||!ghToken()||ghBusy)return;
+  store.ghQueue=store.ghQueue||[];if(!store.ghQueue.length&&!force)return;
+  if(!force&&store.ghQueue.length<3)return;
+  ghBusy=true;var batch=store.ghQueue.slice();
+  var p=batch.length?ghPut('pick/pages/'+batch[0].t+'-'+batch.length+'.json',batch,'pages s'+batch[0].s):Promise.resolve();
+  p.then(function(){store.ghQueue=store.ghQueue.slice(batch.length);save();return ghPut('pick/brain.json',ghBrain(),'brain s'+store.series+' p'+store.page);})
+   .then(function(){ghBusy=false;setSync('GitHub ✓');ghStatus('синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));})
+   .catch(function(e){ghBusy=false;setSync('GitHub ⚠︎');ghStatus('ошибка: '+e.message);});
+}
+/* on start: adopt a newer model from GitHub (e.g. the one moved over from the Claude version, or from another device) */
+function ghPull(){
+  if(inArtifact()||!ghToken())return;
+  ghGet('pick/brain.json').then(function(r){
+    if(r&&r.D&&(r.t||0)>(store.brainT||0)){
+      store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;store.seriesLiked=(r.seriesLiked||[]).slice();
+      store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;
+      store.frozen=r.frozen||{};store.probeLog=r.probeLog||{};store.probeStatus=r.probeStatus||{};store.invisible=r.invisible||{};
+      if(r.pairLog)store.pairLog=r.pairLog;if(r.favorites&&r.favorites.length)store.favorites=r.favorites;
+      if(r.focus)store.focus=r.focus;
+      migrate(store);save();buildPage();toast('Обучение подтянуто с GitHub');}
+    setSync('GitHub ✓');ghStatus('подключено');
+    ghFlush(true);
+  }).catch(function(e){setSync('GitHub ⚠︎');ghStatus('ошибка: '+e.message);});
 }
 
 /* --- boot --- */
