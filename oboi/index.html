@@ -103,6 +103,14 @@ body.wall #wall{display:block}body.wall #app,body.wall #recipe,body.wall #rFull{
 #wTrack{position:absolute;left:0;right:0;top:16px;height:14px;border-radius:7px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 #wKnob{position:absolute;top:10px;width:26px;height:26px;margin-left:-13px;border-radius:50%;box-sizing:border-box;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
 #wSave{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:0;transition:opacity .2s}
+/* «Живые» */
+#lvBtns{position:absolute;right:0;bottom:60px;display:none;flex-direction:column;gap:12px}
+body.live #lvBtns{display:flex}
+.lvB{width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:background .25s,color .25s,opacity .25s}
+.lvB.on{background:rgba(255,255,255,.9);color:#111}#lvRec{display:none;color:#ff5a4e}body.hasTrack #lvRec{display:flex}#lvRec.on{background:#ff5a4e;color:#fff;animation:lvPulse 1.4s infinite}
+@keyframes lvPulse{50%{opacity:.55}}.lvB.deny{opacity:.35}
+#wBar{transition:opacity .6s}body.lvHide #wBar{opacity:0;pointer-events:none}
+#lvCv{position:absolute;display:block}body.live #wCv{display:none}
 #wPal{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:0}
 #wSave.busy{opacity:.45}#wSave.ready{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
 #busy{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
@@ -139,7 +147,7 @@ body.wall #wall{display:block}body.wall #app,body.wall #recipe,body.wall #rFull{
   </div>
 </div>
 <div id="wall"><canvas id="wCv"></canvas><div id="wPad"><i id="wDot"></i></div>
-  <div id="wBar"><button id="wPal"></button><div id="wHue"><div id="wTrack"></div><i id="wKnob"></i></div><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
+  <div id="wBar"><div id="lvBtns"><button class="lvB" id="lvRec"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg></button><button class="lvB" id="lvTrack"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="lvB" id="lvMic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button><button class="lvB" id="lvSyn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg></button></div><input type="file" id="lvFile" accept="audio/*" style="display:none"><button id="wPal"></button><div id="wHue"><div id="wTrack"></div><i id="wKnob"></i></div><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
 <div id="pv">
   <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">
   <div id="pvCtl">
@@ -1574,7 +1582,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-0306';
+var APP_VERSION='2026.12.19-0339';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1795,9 +1803,10 @@ function wallDiag(){var v=window.visualViewport,d=document.createElement('div');
     ' · picture '+Math.round(c.width)+'×'+Math.round(c.height)+' @'+Math.round(c.top)+'\nzfill '+$('wall').classList.contains('zfill')+'\n'+VPM.getAttribute('content');
   d.addEventListener('click',function(){d.remove();});document.body.appendChild(d);}
 function wallBoot(){
+  if(window.LIVE_MODE)liveSetup();
   toast=function(){};                                  /* no text anywhere */
   document.body.classList.add('wall');$('wall').classList.add('on');
-  store.fmt=wallFormat();var r=wallSettings();if(WPALS.indexOf(r.pal)<0)r.pal='own';save();wallPalUI();
+  store.fmt=window.LIVE_MODE?liveFormat():wallFormat();var r=wallSettings();if(WPALS.indexOf(r.pal)<0)r.pal='own';save();wallPalUI();
   /* lock the zoom: none for the fingers, and the fill zoom when iOS gives a short window */
   /* The fill zoom must be set WITHOUT user-scalable=no: with it iOS ignores the scale limits, the zoom never
      happens and the black band stays (that is how the full-screen viewer in Отбор does it). Pinch is stopped
@@ -1832,7 +1841,184 @@ function wallBoot(){
   window.addEventListener('resize',function(){fitViewport();setTimeout(wallLockZoom,0);setTimeout(function(){wallRender(false);},120);});
   document.addEventListener('visibilitychange',function(){if(!document.hidden){checkUpdate();setTimeout(wallLockZoom,100);}});
   checkUpdate();
+  if(window.LIVE_MODE)liveStart();
 }
+
+/* ===== «Живые»: the same pictures, alive. The picture breathes on its own; a track (or the microphone) can drive
+   it; the picture can also sound; and a track can be recorded together with its picture as a video.
+   Everything moves through the same taste space as the fingers do, so it stays in the same style. ===== */
+var LV={t0:0,last:0,lastDraw:0,lr:null,cv:null,scale:1.5,iv:[],base:null,baseKey:'',bright:-1,evo0:0,evoT:0,a1:0,a2:0,
+  ac:null,an:null,fd:null,td:null,prevMag:null,flux:0,src:null,mic:null,el:null,elSrc:null,track:false,syn:null,rec:null,recSize:null,
+  env:{loud:0,cent:0.45,bass:0,mid:0,high:0,kick:0},uiT:0,wasHidden:false,wl:null};
+function fr(x){return x-Math.floor(x);}
+function liveRnd(i,k){return fr(Math.sin(i*12.9898+k*78.233)*43758.5453);}
+/* a video for YouTube is 16:9: a landscape window (a computer, a turned phone) gets 1920×1080 */
+function liveFormat(){if(!FORMATS.some(function(f){return f.id==='yt';}))FORMATS.push({id:'yt',name:'16:9',w:1920,h:1080});
+  return innerWidth>innerHeight*1.15?'yt':wallFormat();}
+function liveSetup(){
+  document.body.classList.add('live');
+  var cv=document.createElement('canvas');cv.id='lvCv';$('wall').insertBefore(cv,$('wall').firstChild);LV.cv=cv;
+  try{LV.lr=makeRenderer(cv,{preserveDrawingBuffer:false});}catch(e){LV.lr=null;}
+  /* rendering is the loop's job now: the wall only marks what changed */
+  wallRender=function(){var ff=wallFit();LV.ff=ff;var c=LV.cv;c.style.width=ff.w+'px';c.style.height=ff.h+'px';c.style.left=ff.x+'px';c.style.top=ff.y+'px';
+    WL.st=wallState();wallBarPlace(ff);wallHueBar();};
+  wallPrepare=function(){};
+  var tap0=wallTap;wallTap=function(x){if(LV.wasHidden){LV.wasHidden=false;return;}tap0(x);};
+  wallSave=liveSave;
+  window.addEventListener('resize',function(){var f=liveFormat();if(f!==store.fmt&&!LV.rec){store.fmt=f;save();wallRender(true);}});
+}
+function liveStart(){
+  LV.t0=performance.now();LV.cap=Math.min(dpr3()*vvScale(),2.2);requestAnimationFrame(liveFrame);
+  var w=$('wall');w.addEventListener('touchstart',liveTouch,{passive:true,capture:true});w.addEventListener('mousedown',liveTouch,true);liveUiTimer();
+  /* the note icon: no track yet → choose one; a track loaded → play / pause it; hold it → choose another */
+  (function(){var b=$('lvTrack'),t=0,held=false;
+    b.addEventListener('touchstart',function(){held=false;t=setTimeout(function(){held=true;liveAC();$('lvFile').click();},650);},{passive:true});
+    ['touchend','touchcancel'].forEach(function(n){b.addEventListener(n,function(){clearTimeout(t);},{passive:true});});
+    b.addEventListener('click',function(){if(held){held=false;return;}liveAC();
+      if(!LV.el||!LV.el.src){$('lvFile').click();return;}if(LV.el.paused){liveMicOff();liveSynOff();LV.el.play().catch(function(){});}else LV.el.pause();});})();
+  $('lvFile').addEventListener('change',function(){var f=this.files&&this.files[0];if(f)liveTrack(f);this.value='';});
+  $('lvMic').addEventListener('click',function(){if(LV.mic)liveMicOff();else liveMicOn();});
+  $('lvSyn').addEventListener('click',function(){if(LV.syn)liveSynOff();else liveSynOn();});
+  $('lvRec').addEventListener('click',function(){if(LV.rec)liveRecStop();else liveRecStart();});
+  liveWake();document.addEventListener('visibilitychange',function(){if(!document.hidden){liveWake();if(LV.ac&&(LV.syn||LV.mic||LV.track))LV.ac.resume();}});
+}
+function liveWake(){try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){LV.wl=l;}).catch(function(){});}catch(e){}}
+/* the controls fade away after a few quiet seconds; a touch brings them back (that first tap only shows them) */
+function liveTouch(){LV.wasHidden=document.body.classList.contains('lvHide');document.body.classList.remove('lvHide');liveUiTimer();if(!LV.wl)liveWake();}
+function liveUiTimer(){clearTimeout(LV.uiT);LV.uiT=setTimeout(function(){document.body.classList.add('lvHide');},5000);}
+
+/* --- the picture of this moment: the chosen variant, pushed by the sound, then breathing --- */
+function liveBase(){var r=wallSettings(),e=LV.env,a1=r.a1,a2=r.a2,heard=LV.mic||LV.track;
+  if(heard){a1=clamp(a1+0.25-1.25*e.loud,-1,1);a2=clamp(a2+(e.cent-0.45)*1.5,-1,1);}
+  var key=[r.page,r.i,a1.toFixed(2),a2.toFixed(2),r.hueOff,r.pal,store.fmt].join('|');
+  if(key!==LV.baseKey){var q={};for(var k in r)q[k]=r[k];q.a1=a1;q.a2=a2;
+    if(!WL.ord||WL.ordSeed!==r.page){WL.ord=parentOrder(r.page);WL.ordSeed=r.page;}
+    var b=recipeState(q,r.seeds[r.i],WL.ord[r.i%WL.ord.length]).st,bi=0,bl=-1;
+    b.pts.forEach(function(p,i){var L=Lof(p);if(L>bl){bl=L;bi=i;}});
+    if(!LV.base||LV.baseSeed!==b.seed){LV.evo0=b.flow.evo||0;LV.evoT=0;}
+    LV.base=b;LV.baseSeed=b.seed;LV.bright=bi;LV.baseKey=key;LV.a1=a1;LV.a2=a2;}
+  return LV.base;}
+function liveOrbit(i){return {T1:48+44*liveRnd(i,1),T2:55+50*liveRnd(i,2),p1:6.283*liveRnd(i,3),p2:6.283*liveRnd(i,4)};}
+function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[k];
+  st.flow={};for(k in B.flow)st.flow[k]=B.flow[k];
+  var rot=(5*Math.sin(6.283*t/170))*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick;
+  st.pts=B.pts.map(function(p,i){var o=liveOrbit(i),br=i===LV.bright,A=(br?0.012:0.036)*(1+0.8*kick),q={};for(var k in p)q[k]=p[k];
+    q.x=p.x+A*Math.sin(6.283*t/o.T1+o.p1);q.y=p.y+A*0.6*Math.cos(6.283*t/o.T2+o.p2);
+    if(br)q.r=p.r*(1+0.06*Math.sin(6.283*t/13)+0.32*e.bass+0.12*kick);
+    var L=hexToOklab(p.c);q.c=labToHex([L[0],L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);return q;});
+  LV.evoT+=dt*0.03*(1+3.5*e.mid+2*kick);st.flow.evo=LV.evo0+LV.evoT;
+  st.grain=B.grain*(1+1.6*e.high);
+  return st;}
+function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV.lr)return;
+  if(now-LV.lastDraw<31&&!LV.rec)return;                    /* ~30 frames a second is plenty for slow light */
+  var dt=LV.lastDraw?Math.min(0.1,(now-LV.lastDraw)/1000):0.033;LV.iv.push(now-LV.lastDraw);if(LV.iv.length>24)LV.iv.shift();LV.lastDraw=now;
+  liveListen(dt);var t=(now-LV.t0)/1000,st=liveState(t,dt);LV.lastSt=st;
+  var ff=LV.ff||wallFit(),pw,ph;
+  if(LV.recSize){pw=LV.recSize[0];ph=LV.recSize[1];}else{pw=Math.max(2,Math.round(ff.w*LV.scale));ph=Math.max(2,Math.round(ff.h*LV.scale));}
+  try{LV.lr.draw(st,pw,ph);}catch(e){}
+  if(LV.syn)liveSynStep(t);
+  /* keep it smooth: fewer pixels when frames come slowly, more when there is room */
+  if(!LV.recSize&&LV.iv.length>=24){var m=LV.iv.reduce(function(a,b){return a+b;},0)/LV.iv.length;
+    if(m>46&&LV.scale>0.7){LV.scale=Math.max(0.7,LV.scale*0.88);LV.iv=[];}else if(m<36&&LV.scale<LV.cap){LV.scale=Math.min(LV.cap,LV.scale*1.05);LV.iv=[];}}}
+
+/* --- listening: one analyser, fed by the track or by the microphone --- */
+function liveAC(){if(!LV.ac){var C=window.AudioContext||window.webkitAudioContext;LV.ac=new C();
+    try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}   /* play even with the silent switch on */
+    LV.an=LV.ac.createAnalyser();LV.an.fftSize=2048;LV.an.smoothingTimeConstant=0.55;
+    LV.fd=new Float32Array(LV.an.frequencyBinCount);LV.td=new Float32Array(LV.an.fftSize);}
+  if(LV.ac.state!=='running')LV.ac.resume();return LV.ac;}
+function liveListen(dt){var e=LV.env,go=function(k,v,up,down){e[k]+=(v-e[k])*(v>e[k]?up:down);};
+  if(!(LV.mic||LV.track)||!LV.an){['loud','bass','mid','high'].forEach(function(k){e[k]*=0.9;});e.kick*=0.85;e.cent+=(0.45-e.cent)*0.03;return;}
+  var an=LV.an,sr=LV.ac.sampleRate,n=an.frequencyBinCount,hz=sr/an.fftSize,s=0,i;
+  an.getFloatTimeDomainData(LV.td);for(i=0;i<LV.td.length;i++)s+=LV.td[i]*LV.td[i];
+  /* levels are judged against the track's own recent peak (it sinks slowly), so a mastered song that is loud
+     all the way still has quiet and loud moments, and a quiet one still moves the picture */
+  var db=20*Math.log10(Math.sqrt(s/LV.td.length)+1e-9),pk=LV.pk||(LV.pk={l:-30,b:[-40,-40,-40]});
+  pk.l=Math.max(db,pk.l-dt*0.8);var loud=clamp((db-(pk.l-22))/22,0,1);
+  an.getFloatFrequencyData(LV.fd);var bands=[0,0,0],cw=0,cm=0,flux=0,prev=LV.prevMag||(LV.prevMag=new Float32Array(n));
+  for(i=1;i<n;i++){var f=i*hz;if(f>9000)break;var m=Math.pow(10,LV.fd[i]/20);if(!isFinite(m))m=0;
+    if(f<160)bands[0]+=m*m;else if(f<2000)bands[1]+=m*m;else bands[2]+=m*m;
+    if(f>100){cw+=f*m;cm+=m;}var d=m-prev[i];if(d>0&&f<4000)flux+=d;prev[i]=m;}
+  var bd=bands.map(function(x,j){var v=10*Math.log10(x+1e-12);pk.b[j]=Math.max(v,pk.b[j]-dt*0.8);return clamp((v-(pk.b[j]-26))/26,0,1);});
+  var cent=cm>0?clamp((Math.log2(cw/cm)-Math.log2(300))/(Math.log2(4500)-Math.log2(300)),0,1):e.cent;
+  go('loud',loud,0.35,0.06);go('bass',bd[0],0.5,0.12);go('mid',bd[1],0.3,0.08);go('high',bd[2],0.4,0.1);
+  if(loud>0.08)e.cent+=(cent-e.cent)*0.06;
+  LV.flux=LV.flux*0.92+flux*0.08;if(flux>LV.flux*2.2&&loud>0.25&&e.kick<0.35)e.kick=1;else e.kick*=0.86;}
+function liveLed(){$('lvMic').classList.toggle('on',!!LV.mic);$('lvSyn').classList.toggle('on',!!LV.syn);$('lvTrack').classList.toggle('on',!!LV.track);
+  document.body.classList.toggle('hasTrack',!!LV.el&&!!LV.elSrc);$('lvRec').classList.toggle('on',!!LV.rec);}
+/* a track: plays through the speakers and through the analyser */
+function liveTrack(file){var ac=liveAC();liveMicOff();liveSynOff();
+  if(!LV.el){LV.el=new Audio();LV.el.loop=false;LV.el.setAttribute('playsinline','');LV.el.addEventListener('ended',function(){LV.track=false;if(LV.rec)liveRecStop();liveLed();});
+    LV.el.addEventListener('pause',function(){LV.track=false;liveLed();});LV.el.addEventListener('play',function(){LV.track=true;liveLed();});}
+  if(LV.el.dataset.url)URL.revokeObjectURL(LV.el.dataset.url);var u=URL.createObjectURL(file);LV.el.dataset.url=u;LV.el.src=u;LV.trackName=file.name;
+  if(!LV.elSrc){LV.elSrc=ac.createMediaElementSource(LV.el);LV.elSrc.connect(LV.an);LV.elSrc.connect(ac.destination);}
+  LV.el.play().catch(function(){});liveLed();}
+/* the track icon pauses / resumes a loaded track; a long press loads another */
+function liveMicOn(){var ac=liveAC();if(LV.el&&!LV.el.paused)LV.el.pause();liveSynOff();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lvMic').classList.add('deny');return;}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(s){
+    LV.mic=s;LV.src=ac.createMediaStreamSource(s);LV.src.connect(LV.an);liveLed();}).catch(function(){$('lvMic').classList.add('deny');});}
+function liveMicOff(){if(!LV.mic)return;try{LV.src.disconnect();}catch(e){}LV.mic.getTracks().forEach(function(t){t.stop();});LV.mic=null;LV.src=null;liveLed();}
+
+/* --- the picture sounds: every colour is a voice. Hue → note on the circle of fifths (neighbouring colours are
+   consonant, opposite ones a tritone, a colour triad a major-third chord), lightness → register, size → loudness;
+   Чисто → soft tones, Драма → rich ones with resonance; Свет → higher and brighter. Each voice swells with the
+   same slow orbit its colour moves on, so sound and picture breathe together. --- */
+function liveSynOn(){var ac=liveAC();liveMicOff();if(LV.el&&!LV.el.paused)LV.el.pause();
+  var S={voices:[]},len=Math.round(ac.sampleRate*4.5),ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(var c=0;c<2;c++){var d=ir.getChannelData(c);for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
+  S.bus=ac.createGain();S.rev=ac.createConvolver();S.rev.buffer=ir;S.wet=ac.createGain();S.wet.gain.value=0.55;S.dry=ac.createGain();S.dry.gain.value=0.6;
+  S.comp=ac.createDynamicsCompressor();S.out=ac.createGain();S.out.gain.value=0;
+  S.bus.connect(S.dry);S.bus.connect(S.rev);S.rev.connect(S.wet);S.dry.connect(S.comp);S.wet.connect(S.comp);S.comp.connect(S.out);S.out.connect(ac.destination);
+  S.out.gain.setTargetAtTime(0.8,ac.currentTime,0.8);S.next=0;LV.syn=S;liveLed();}
+function liveSynOff(){var S=LV.syn;if(!S)return;LV.syn=null;var ac=LV.ac;S.out.gain.setTargetAtTime(0,ac.currentTime,0.3);
+  setTimeout(function(){S.voices.forEach(function(v){try{v.oA.stop();v.oB.stop();}catch(e){}});try{S.out.disconnect();}catch(e){}},1800);liveLed();}
+function liveVoice(ac,S){var v={oA:ac.createOscillator(),oB:ac.createOscillator(),gA:ac.createGain(),gB:ac.createGain(),f:ac.createBiquadFilter(),g:ac.createGain(),midi:null};
+  v.oA.type='triangle';v.oB.type='sawtooth';v.oB.detune.value=7;v.f.type='lowpass';v.g.gain.value=0;
+  v.oA.connect(v.gA);v.oB.connect(v.gB);v.gA.connect(v.f);v.gB.connect(v.f);v.f.connect(v.g);
+  if(ac.createStereoPanner){v.pan=ac.createStereoPanner();v.g.connect(v.pan);v.pan.connect(S.bus);}else v.g.connect(S.bus);
+  v.oA.start();v.oB.start();return v;}
+function liveSynStep(t){var S=LV.syn,B=LV.base,ac=LV.ac;if(!S||!B||t<S.next)return;S.next=t+0.1;
+  var now=ac.currentTime,pts=B.pts,ws=pts.map(function(p){var a=p.a==null?1:p.a;return p.r*p.r*a;}),wm=Math.max.apply(null,ws.concat([1e-6])),cl=(LV.a1+1)/2,lit=(LV.a2+1)/2;
+  for(var i=0;i<10;i++){var v=S.voices[i]||(S.voices[i]=liveVoice(ac,S));
+    if(i>=pts.length){v.g.gain.setTargetAtTime(0,now,0.4);continue;}
+    var p=pts[i],L=hexToOklab(p.c),C=Math.hypot(L[1],L[2]),h=(Math.atan2(L[2],L[1])*180/Math.PI+360)%360,
+      pc=(Math.round(h/30)%12)*7%12,oct=Math.floor(clamp(L[0],0,0.99)*3.2),midi=Math.min(84,36+12*oct+pc+(LV.a2>0.35?12:0)),fq=440*Math.pow(2,(midi-69)/12);
+    if(v.midi!==midi){v.oA.frequency.setTargetAtTime(fq,now,0.12);v.oB.frequency.setTargetAtTime(fq,now,0.12);v.midi=midi;}
+    var o=liveOrbit(i),breath=0.62+0.38*Math.sin(6.283*t/o.T1+o.p1);
+    v.g.gain.setTargetAtTime(0.15*Math.sqrt(ws[i]/wm)*breath*(C<0.03?0.6:1),now,0.3);
+    v.gA.gain.setTargetAtTime(0.18+0.6*cl,now,0.5);v.gB.gain.setTargetAtTime(0.5*(1-cl),now,0.5);
+    v.f.frequency.setTargetAtTime(220+5200*Math.pow(lit,1.5)*(0.4+L[0]),now,0.4);v.f.Q.setTargetAtTime(0.7+5*(1-cl),now,0.6);
+    if(v.pan)v.pan.pan.setTargetAtTime(clamp((p.x-0.5)*1.4,-1,1),now,0.5);}}
+
+/* --- recording: the track from the start, with its picture, as one video file --- */
+function liveRecStart(){if(!LV.el||!LV.elSrc||!window.MediaRecorder||!LV.cv.captureStream)return;var ac=liveAC();liveMicOff();liveSynOff();
+  /* 1080p when this device has been drawing about that many pixels smoothly, otherwise 720p: a video that
+     stutters is worse than a slightly softer one (and these pictures are soft anyway) */
+  var f=fmtOf(store.fmt),big=LV.cv.width*LV.cv.height>=0.8*1920*1080,lim=big?1920:1280,k=Math.min(1,lim/Math.max(f.w,f.h));
+  LV.recSize=[Math.round(f.w*k/2)*2,Math.round(f.h*k/2)*2];
+  if(!LV.recDest){LV.recDest=ac.createMediaStreamDestination();LV.elSrc.connect(LV.recDest);}
+  var vs=LV.cv.captureStream(30),ms=new MediaStream(vs.getVideoTracks().concat(LV.recDest.stream.getAudioTracks()));
+  var types=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'],type=types.filter(function(t){return MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t);})[0]||'';
+  var chunks=[],R;try{R=new MediaRecorder(ms,type?{mimeType:type,videoBitsPerSecond:12e6,audioBitsPerSecond:256e3}:undefined);}catch(e){LV.recSize=null;return;}
+  R.ondataavailable=function(ev){if(ev.data&&ev.data.size)chunks.push(ev.data);};
+  R.onstop=function(){var mt=R.mimeType||type||'video/webm',ext=mt.indexOf('mp4')>=0?'mp4':'webm',name=(LV.trackName||'track').replace(/\.[^.]+$/,'')+'.'+ext,
+      file=new File(chunks,name,{type:mt.split(';')[0]});LV.recFile=file;LV.recSize=null;liveLed();liveOffer(file);};
+  LV.rec=R;LV.el.currentTime=0;R.start(1000);LV.el.play().catch(function(){});liveLed();}
+function liveRecStop(){var R=LV.rec;if(!R)return;LV.rec=null;try{R.stop();}catch(e){}if(LV.el&&!LV.el.paused)LV.el.pause();liveLed();}
+/* the finished video goes to the share sheet (or a download on a computer); the save icon offers it again */
+function liveOffer(file){WL.file=file;WL.fileKey='live';$('wSave').classList.add('ready');
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(function(){});
+  else{var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();}}
+/* the save icon: this very frame, full size; a second tap shares it if the first could not */
+function liveSave(){if(WL.file&&WL.fileKey==='live'){var fl=WL.file;WL.file=null;$('wSave').classList.remove('ready');
+    if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl]}).catch(function(){});return;}
+    var a=document.createElement('a');a.href=URL.createObjectURL(fl);a.download=fl.name;document.body.appendChild(a);a.click();a.remove();return;}
+  var st=JSON.parse(JSON.stringify(LV.lastSt||WL.st)),f=fmtOf(store.fmt),c=document.createElement('canvas'),r;$('wSave').classList.add('busy');
+  try{r=makeRenderer(c,{preserveDrawingBuffer:true});r.draw(st,f.w,f.h);}catch(e){$('wSave').classList.remove('busy');return;}
+  c.toBlob(function(b){try{var x=r.gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();}catch(e){}$('wSave').classList.remove('busy');if(!b)return;
+    var fl=new File([b],'zhivye-'+f.w+'x'+f.h+'.png',{type:'image/png'});WL.file=fl;WL.fileKey='live';$('wSave').classList.add('ready');
+    if(navigator.canShare&&navigator.canShare({files:[fl]}))navigator.share({files:[fl]}).then(function(){WL.file=null;$('wSave').classList.remove('ready');}).catch(function(){});},'image/png');}
 
 /* --- boot --- */
 var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
