@@ -1062,10 +1062,22 @@ function palGlyph(p){var a={own:[0],analog:[-34,0,34],compl:[0,180],triad:[0,120
   a.forEach(function(d){var t=(d-90)*Math.PI/180;dots+='<circle cx="'+(12+7.5*Math.cos(t)).toFixed(2)+'" cy="'+(12+7.5*Math.sin(t)).toFixed(2)+'" r="2.6" fill="#fff"/>';});
   return '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.3"/>'+dots+'</svg>';}
 function wallPalUI(){$('wPal').innerHTML=palGlyph(wallSettings().pal);}
-/* measured once, while the page is still unzoomed: measured again later it would read the zoomed window and keep growing */
-function wallLockZoom(){if(!VPM)return;if(WL.fill==null){var v=window.visualViewport;WL.fill=(!v||v.scale<1.005)?fillScale():1;}FILL=WL.fill;var S=(FILL>1?FILL:1).toFixed(4);
+/* How much the window falls short of the screen, measured in unzoomed pixels (visible height × current zoom),
+   so it reads the same before and after the zoom and never feeds on itself. It is measured again on every
+   attempt: right after launch iOS may still report the full height and only later shrink the window. */
+function wallFill(){if(!VIEW||!VIEW.sa)return 1;var v=window.visualViewport,h0=v?v.height*v.scale:innerHeight,port=innerWidth<=innerHeight,
+  sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height),s=sh*(VIEW.z||1)/h0;return (s>1.005&&s<1.25)?s:1;}
+function wallLockZoom(){if(!VPM)return;WL.fill=wallFill();FILL=WL.fill;var S=(FILL>1?FILL:1).toFixed(4);
   var c='width=device-width,initial-scale='+S+',minimum-scale='+S+',maximum-scale='+S+',viewport-fit=cover';if(VPM.getAttribute('content')!==c)VPM.setAttribute('content',c);}
 function wallZoomDrift(){var v=window.visualViewport;if(v&&Math.abs(v.scale-(FILL>1?FILL:1))>0.02){VPM.setAttribute('content','width=device-width,initial-scale=1,viewport-fit=cover');setTimeout(wallLockZoom,30);}}
+/* hidden: holding the save icon shows the window geometry, for chasing the iOS black band */
+function wallDiag(){var v=window.visualViewport,d=document.createElement('div');
+  d.style.cssText='position:fixed;left:10px;right:10px;top:60px;z-index:99;background:rgba(0,0,0,.82);color:#fff;font:12px/1.5 -apple-system,sans-serif;padding:12px;border-radius:12px;white-space:pre-wrap';
+  var w=$('wall').getBoundingClientRect(),c=$('wCv').getBoundingClientRect();
+  d.textContent=viewDiag()+'\nvv '+(v?Math.round(v.width)+'×'+Math.round(v.height)+' @'+Math.round(v.offsetLeft)+','+Math.round(v.offsetTop)+' scale '+v.scale.toFixed(3):'-')+
+    '\nfill '+(WL.fill||1).toFixed(3)+' · standalone '+(VIEW&&VIEW.sa)+' · z '+(VIEW&&VIEW.z)+'\nwall '+Math.round(w.width)+'×'+Math.round(w.height)+' @'+Math.round(w.top)+
+    ' · picture '+Math.round(c.width)+'×'+Math.round(c.height)+' @'+Math.round(c.top)+'\nzfill '+$('wall').classList.contains('zfill')+'\n'+VPM.getAttribute('content');
+  d.addEventListener('click',function(){d.remove();});document.body.appendChild(d);}
 function wallBoot(){
   toast=function(){};                                  /* no text anywhere */
   document.body.classList.add('wall');$('wall').classList.add('on');
@@ -1074,7 +1086,8 @@ function wallBoot(){
   /* The fill zoom must be set WITHOUT user-scalable=no: with it iOS ignores the scale limits, the zoom never
      happens and the black band stays (that is how the full-screen viewer in Отбор does it). Pinch is stopped
      by the gestures instead, and the zoom is put back if anything moves it. */
-  wallLockZoom();setTimeout(wallLockZoom,350);window.addEventListener('load',function(){setTimeout(wallLockZoom,50);});
+  wallLockZoom();[350,1000,2500].forEach(function(t){setTimeout(wallLockZoom,t);});window.addEventListener('load',function(){setTimeout(wallLockZoom,50);});
+  window.addEventListener('pageshow',function(){setTimeout(wallLockZoom,50);});
   ['gesturestart','gesturechange'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});
   wallRender(true);
   var el=$('wall'),s=null;
@@ -1096,7 +1109,9 @@ function wallBoot(){
   hb.addEventListener('pointermove',function(e){if(hd)hueAt(e.clientX);});
   function hueUp(){if(!hd)return;hd=false;save();clearTimeout(WL.quickT);WL.quickT=setTimeout(function(){wallRender(false);},80);}
   hb.addEventListener('pointerup',hueUp);hb.addEventListener('pointercancel',hueUp);
-  $('wSave').addEventListener('click',wallSave);
+  $('wSave').addEventListener('click',function(){if(WL.diagShown){WL.diagShown=false;return;}wallSave();});
+  (function(){var t=0;$('wSave').addEventListener('touchstart',function(){t=setTimeout(function(){WL.diagShown=true;wallDiag();},1500);},{passive:true});
+    ['touchend','touchmove','touchcancel'].forEach(function(n){$('wSave').addEventListener(n,function(){clearTimeout(t);},{passive:true});});})();
   $('wPal').addEventListener('click',function(){var q=wallSettings();q.pal=WPALS[(WPALS.indexOf(q.pal)+1)%WPALS.length];wallPalUI();save();wallRender(true);});
   window.addEventListener('resize',function(){fitViewport();setTimeout(wallLockZoom,0);setTimeout(function(){wallRender(false);},120);});
   document.addEventListener('visibilitychange',function(){if(!document.hidden){checkUpdate();setTimeout(wallLockZoom,100);}});
