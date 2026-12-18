@@ -61,7 +61,7 @@ function migrate(s){
     if(s.pageItems&&s.pageItems.some(function(it){return oldGlass.indexOf(it.g.k.glass)>=0;}))s.pageItems=null;
     s.v=2;}
   if(s.v<3){s.v=3;}
-  if(s.v<4){if(s.focus!=='glass')s.focus='bg';s.v=4;}
+  if(s.v<4){if(s.focus!=='glass')s.focus='bg';s.pageItems=null;s.v=4;}
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -220,6 +220,8 @@ function pump(){
 
 /* --- page --- */
 function buildPage(){
+  /* a page generated in another mode (or by an older version) is regenerated for the current mode */
+  if(store.pageItems&&store.pageItems.some(function(it){return (it.g.f||'all')!==store.focus;}))store.pageItems=null;
   if(!store.pageItems){
     var ex=shuffle([0,1,2,3,4,5,6,7,8]).slice(0,EXPLORE);
     store.pageItems=[];
