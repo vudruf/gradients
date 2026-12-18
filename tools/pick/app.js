@@ -958,10 +958,10 @@ $('rToPick').onclick=function(){showScreen('pick');};
 /* ===== full-screen recipe: the picture fills the screen, swipe to the next variant, the knobs stay on top =====
    While a knob moves the picture is drawn at screen points (fast), then sharpened to device pixels. */
 var rf={i:0,st:null,pages:[]},rfTimer=0;
-function rfFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h};}
+function rfFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,el=$('rFull'),W=el.clientWidth||VIEW.w,H=el.clientHeight||VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h};}
 function rfState(){var r=recipeSettings(),ord=parentOrder(r.page);return recipeState(r,r.seeds[rf.i],ord[rf.i%ord.length]).st;}
 function rfRender(quick){var cv=$('rfCv'),ff=rfFit();cv.style.width=ff.w+'px';cv.style.height=ff.h+'px';
-  rf.st=rfState();try{drawTo(cv,rf.st,ff.w,ff.h,quick?1:dpr3());}catch(e){}
+  rf.st=rfState();try{drawTo(cv,rf.st,ff.w,ff.h,quick?1:Math.min(dpr3()*vvScale(),3.5));}catch(e){}
   $('rfIdx').textContent=(rf.i+1)+' / '+PER;clearTimeout(rfTimer);if(quick)rfTimer=setTimeout(function(){rfRender(false);},300);}
 function syncRF(){var r=recipeSettings();$('rfHue').value=r.hueOff;$('rfK1').value=r.a1;$('rfK2').value=r.a2;$('rfHue').style.background=$('rHue').style.background;
   document.querySelectorAll('#rfPal button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.pal);});}
@@ -1014,14 +1014,34 @@ function unstickViewport(why){
 }
 /* trial: pinch-zoom in the full-screen views. Changing the viewport settings on the fly may also make iOS
    measure the window again (the black band). Closing restores the normal fixed scale. */
-var VPM=document.querySelector('meta[name=viewport]'),VP0=VPM?VPM.getAttribute('content'):'';
+var VPM=document.querySelector('meta[name=viewport]'),VP0=VPM?VPM.getAttribute('content'):'',FILL=1;
+/* zoom that makes the short window fill the real screen: screen height / window height (≈1.07 on your phone) */
+function fillScale(){if(!VIEW||!VIEW.sa)return 1;var port=innerWidth<=innerHeight,sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height),s=sh*(VIEW.z||1)/innerHeight;return (s>1.005&&s<1.25)?s:1;}
 function allowPinch(on){if(!VPM)return;
-  if(on){VPM.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=6,viewport-fit=cover');}
+  if(on){FILL=fillScale();var S=FILL.toFixed(4);
+    if(FILL>1){VPM.setAttribute('content','width=device-width,initial-scale='+S+',minimum-scale='+S+',maximum-scale='+S+',viewport-fit=cover');
+      setTimeout(function(){VPM.setAttribute('content','width=device-width,initial-scale='+S+',minimum-scale=1,maximum-scale=6,viewport-fit=cover');},400);}
+    else VPM.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=6,viewport-fit=cover');}
   else{VPM.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover');setTimeout(function(){VPM.setAttribute('content',VP0);},60);}
   ['rfCv','pvCanvas','pvImg'].forEach(function(id){var e=$(id);if(e)e.style.touchAction=on?'pinch-zoom':'';});
   setTimeout(function(){fitViewport();},250);}
-function zoomed(){return !!(window.visualViewport&&visualViewport.scale>1.02);}
+function zoomed(){return !!(window.visualViewport&&visualViewport.scale>FILL*1.04);}
+/* while zoomed, the open full-screen layer sits exactly on the visible area, so it fills the screen and cannot slide away */
+var trackRaf=0;
+function trackVV(){cancelAnimationFrame(trackRaf);trackRaf=requestAnimationFrame(function(){
+  var v=window.visualViewport,z=!!(v&&v.scale>1.005);
+  ['rFull','pv'].forEach(function(id){var el=$(id);if(!el)return;
+    el.classList.toggle('zfill',z&&el.classList.contains('on'));
+    if(z&&el.classList.contains('on')){el.style.left=v.offsetLeft+'px';el.style.top=v.offsetTop+'px';el.style.width=v.width+'px';el.style.height=v.height+'px';el.style.right='auto';}
+    else{el.style.left='';el.style.top='';el.style.width='';el.style.height='';el.style.right='';}});
+  if($('rFull').classList.contains('on'))rfRender(false);
+  else if($('pv').classList.contains('on')&&$('pvCanvas').style.display!=='none')renderPv();});}
+if(window.visualViewport){visualViewport.addEventListener('resize',trackVV);visualViewport.addEventListener('scroll',trackVV);}
+function vvScale(){var v=window.visualViewport;return v&&v.scale>1.005?v.scale:1;}
+function renderPv(){var st=pvState;if(!st)return;var f=fmtOf(st.fmt),ar=f.w/f.h,el=$('pv'),W=el.clientWidth||VIEW.w,H=el.clientHeight||VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
+  var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';try{drawTo(cv,st,w,h,Math.min(dpr3()*vvScale(),3.5));}catch(e){}}
 function fitViewport(){
+  if(window.visualViewport&&visualViewport.scale>1.005)return;   /* zoomed full-screen view: keep the normal geometry */
   var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
   var port=iw<=ih,sw=port?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
   /* Safari page zoom (aA) also reaches the home-screen app: the window is wider than the screen in CSS pixels. Z converts */
@@ -1047,7 +1067,7 @@ else{
   setTimeout(function(){unstickViewport('start');},400);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(function(){unstickViewport('return');},300);});
   document.addEventListener('focusout',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range')setTimeout(function(){unstickViewport('input');},160);});
-  setInterval(function(){if(!document.hidden&&!$('pv').classList.contains('on'))checkLayout();},1000);
+  setInterval(function(){if(!document.hidden&&!$('pv').classList.contains('on')&&!$('rFull').classList.contains('on'))checkLayout();},1000);
   buildPage();checkLayout();
   if(store.screen===undefined)store.screen='recipe';showScreen(store.screen);
   connectDb();

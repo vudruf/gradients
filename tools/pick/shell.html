@@ -89,6 +89,8 @@ html,body{height:100%}
 #rfBottom{bottom:0;padding:26px 14px max(calc(env(safe-area-inset-bottom) + 12px),calc(var(--gapB,0px) + 12px));display:flex;flex-direction:column;gap:10px;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.35) 75%,rgba(0,0,0,0))}
 #rfBottom .rRow .lab{color:#e5e5ea}
 #rfSave{padding:12px;border-radius:14px;border:0;background:rgba(255,255,255,.92);color:#000;font:600 16px -apple-system,system-ui,sans-serif}
+/* zoomed to fill: the dead band is gone, controls can sit at the real bottom */
+#rFull.zfill #rfBottom{padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}#pv.zfill #pvCtl{padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
 #busy{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
 #busy.on{display:flex}
 </style>
