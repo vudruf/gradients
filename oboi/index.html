@@ -1518,9 +1518,10 @@ function connectDb(){
   }).catch(function(){setSync('локально');});
 }
 
-/* --- GitHub sync: the home-screen version sends its data to the repo's 'data' branch, where Claude reads it.
+/* --- GitHub sync: the home-screen version sends its data to the 'data' branch of the PRIVATE repo
+   vudruf/gradients-lab (the selection history is not published), where Claude reads it.
    The key is entered once in the menu and stays only on this device. --- */
-var GH={owner:'vudruf',repo:'gradients',branch:'data'},ghBranchOk=false,ghBusy=false;
+var GH={owner:'vudruf',repo:'gradients-lab',branch:'data'},ghBranchOk=false,ghBusy=false;
 function inArtifact(){return !!(window.claude&&typeof window.claude.use==='function');}
 function ghToken(){try{return localStorage.getItem('gradpick.ghtoken')||'';}catch(e){return '';}}
 function ghReq(method,path,body){var t=ghToken();if(!t)return Promise.reject(new Error('ключ не задан'));
@@ -1573,7 +1574,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-0205';
+var APP_VERSION='2026.12.19-0306';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
