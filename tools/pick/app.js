@@ -880,32 +880,51 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
    parameters together along a direction your liked pictures actually vary in, so the balance rules hold:
    sharp fields go with low contrast and no vignette; a big light spot goes with muted colour and fewer colours. */
 var RECIPE={"name": "рецепт-1", "from": "series 20-30 background (530 pictures, 161 liked) + texture series 31-53", "center": {"contrast": 0.705, "sat": 1.331, "soft": 2.765, "vig": 0.17, "npts": 7.303, "chaos": 0.642, "lspotS": 1.354}, "lspotY": 0.49, "hue": 255.8, "k1": {"name": "Драма ↔ Чисто", "delta": {"contrast": -0.202, "sat": 0.079, "soft": 0.587, "vig": -0.191, "npts": 0.861, "chaos": 0.348, "lspotS": 0.245}, "default": 0.5}, "k2": {"name": "Цвет ↔ Свет", "delta": {"contrast": 0.044, "sat": -0.209, "soft": 0.167, "vig": -0.059, "npts": -1.964, "chaos": -0.036, "lspotS": 0.188}, "default": -0.04}, "warmShift": {"sat": 0.121, "soft": 0.243, "vig": -0.08, "chaos": 0.118}, "harm": {"compl": 0.311, "analog": 0.349, "triad": 0.29, "mono": 0.172}, "comp": {"center": 0.246, "wave": 0.312, "grid": 0.327, "bottom": 0.333, "top": 0.25, "diag": 0.293}, "texture": {"grain": 0.04, "gsize": 1, "gchroma": 0, "mott": 0}, "fixed": {"flow": "off", "medium": "off", "glass": "off"}};
-var R_JIT={contrast:0.17,sat:0.24,soft:0.48,chaos:0.28,lspotS:0.31};
+/* Recipe v2: every tile is a descendant of one of your 40 kept backgrounds. The knobs move each child from the
+   parent's own position along the learned directions; at the default knob positions you get the parents themselves,
+   slightly mutated. Flows stay in the gentle range you liked, grain is 0.12 (still accepted at full size). */
+var R_DEF={a1:RECIPE.k1.default,a2:RECIPE.k2.default},R_GRAIN=0.12,R_TEX={gsize:1,gchroma:0,mott:0,mscale:30,xdet:0};
+var R_MUT={contrast:0.06,sat:0.08,soft:0.2,vig:0.04,lspotS:0.1};
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 function withSeed(seed,fn){var o=Math.random;Math.random=mulberry(seed);try{return fn();}finally{Math.random=o;}}
-function recipeSettings(){var r=store.recipe;if(!r||!r.seeds){r=store.recipe={hue:RECIPE.hue,harm:'analog',a1:RECIPE.k1.default,a2:RECIPE.k2.default,seeds:[]};}
-  if(r.seeds.length!==PER){r.seeds=[];for(var i=0;i<PER;i++)r.seeds.push(Math.floor(Math.random()*1e9));}return r;}
-function pickWeighted(obj){var ks=Object.keys(obj),w=ks.map(function(k){return obj[k]*obj[k];}),s=w.reduce(function(a,b){return a+b;},0),x=Math.random()*s;
-  for(var i=0;i<ks.length;i++){x-=w[i];if(x<=0)return ks[i];}return ks[0];}
-function recipeState(r,seed){
+function newSeed(){return Math.floor(Math.random()*1e9);}
+function recipeSettings(){var r=store.recipe;
+  if(!r||r.v!==2)r=store.recipe={v:2,hueOff:0,pal:'own',a1:R_DEF.a1,a2:R_DEF.a2,seeds:[],page:newSeed()};
+  if(!r.seeds||r.seeds.length!==PER){r.seeds=[];for(var i=0;i<PER;i++)r.seeds.push(newSeed());}
+  if(r.page==null)r.page=newSeed();return r;}
+function uOf(k,x){var q=CONT[k];return clamp((x-q[0])/(q[1]-q[0]),0,1);}
+/* change the number of colours of a finished picture: drop some, or grow new ones out of neighbours */
+function setNpts(st,n){
+  n=Math.round(clamp(n,4,10));var b=brightest(st),pts=st.pts;
+  while(pts.length>n){var cand=pts.filter(function(p){return p!==b;});if(!cand.length)break;pts.splice(pts.indexOf(cand[Math.floor(Math.random()*cand.length)]),1);}
+  while(pts.length<n){var src=pts.filter(function(p){return p!==b;});if(!src.length)src=pts;
+    var q=JSON.parse(JSON.stringify(src[Math.floor(Math.random()*src.length)]));delete q.r0;
+    q.x=clamp(q.x+(Math.random()-0.5)*0.3,0,1);q.y=clamp(q.y+(Math.random()-0.5)*0.3,0,1);q.r=(q.r||0.4)*0.85;
+    var L=hexToOklab(q.c),a=(Math.random()-0.5)*0.5,ca=Math.cos(a),sa=Math.sin(a);
+    q.c=labToHex([clamp(L[0]+(Math.random()-0.5)*0.12,0.03,0.97),L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);pts.push(q);}
+}
+function recipeState(r,seed,pi){
   return withSeed(seed,function(){
-    var c=RECIPE.center,d1=RECIPE.k1.delta,d2=RECIPE.k2.delta,real={};
-    Object.keys(c).forEach(function(k){real[k]=c[k]+r.a1*d1[k]+r.a2*d2[k];});
-    /* warm and violet hues were liked a little sharper and juicier, with less vignette */
-    var hd=Math.abs(((r.hue-235)%360+540)%360-180),wf=clamp((hd-45)/60,0,1);
-    Object.keys(RECIPE.warmShift).forEach(function(k){real[k]+=wf*RECIPE.warmShift[k];});
-    Object.keys(R_JIT).forEach(function(k){real[k]+=(Math.random()-0.5)*0.25*R_JIT[k];});
-    real.lspotY=RECIPE.lspotY;
-    var g={c:{},k:{},f:'recipe'};
-    Object.keys(CONT).forEach(function(k){g.c[k]=store.D.mu[k];});
-    Object.keys(real).forEach(function(k){var q=CONT[k];g.c[k]=r3(clamp((real[k]-q[0])/(q[1]-q[0]),0,1));});
-    g.c.hue=((r.hue+(Math.random()-0.5)*14)/360%1+1)%1;
-    Object.keys(CATS).forEach(function(k){g.k[k]=CATS[k][0];});
-    g.k.harm=r.harm;g.k.comp=pickWeighted(RECIPE.comp);g.k.flow='off';g.k.medium='off';g.k.glass='off';
-    Object.keys(TEX_FINAL).forEach(function(k){g.c[k]=TEX_FINAL[k];});
-    var st=stateFromGenome(g);st.fmt=store.fmt;return {g:g,st:st};
+    var P=RECIPE_FAVS[pi],st=JSON.parse(JSON.stringify(P.st));
+    if(r.pal!=='own'){
+      /* another harmony: a new palette and layout from the parent's genes, with the parent's flows, medium and light */
+      var g2=JSON.parse(JSON.stringify(P.g));Object.keys(CONT).forEach(function(k){if(g2.c[k]==null)g2.c[k]=store.D.mu[k];});
+      Object.keys(CATS).forEach(function(k){if(!g2.k[k])g2.k[k]=CATS[k][0];});g2.k.harm=r.pal;g2.k.glass='off';
+      var s2=stateFromGenome(g2);s2.flow=JSON.parse(JSON.stringify(st.flow));s2.medium=JSON.parse(JSON.stringify(st.medium));
+      ['soft','sat','vig'].forEach(function(k){s2[k]=st[k];});placeSpot(s2,st.spotY==null?0.5:st.spotY,st.spotS==null?1:st.spotS);st=s2;}
+    st.fmt=store.fmt;
+    var d1=RECIPE.k1.delta,d2=RECIPE.k2.delta,A=r.a1-R_DEF.a1,B=r.a2-R_DEF.a2;
+    var cur={contrast:st.cx==null?0.7:st.cx,sat:st.sat,soft:st.soft,vig:st.vig,lspotS:st.spotS==null?1:st.spotS};
+    Object.keys(cur).forEach(function(k){applyGene(st,k,uOf(k,cur[k]+A*d1[k]+B*d2[k]+(Math.random()-0.5)*2*R_MUT[k]));});
+    setNpts(st,st.pts.length+A*d1.npts+B*d2.npts);
+    var bb=brightest(st);st.pts.forEach(function(p){if(p===bb)return;p.x=clamp(p.x+(Math.random()-0.5)*0.08,0,1);p.y=clamp(p.y+(Math.random()-0.5)*0.08,0,1);});
+    var h0=st.hx==null?240:st.hx;applyGene(st,'hue',uOf('hue',((h0+r.hueOff+(Math.random()-0.5)*16)%360+360)%360));
+    if(st.flow.warp>0){st.flow.warp=Math.min(st.flow.warp,0.56);st.flow.dens=Math.min(st.flow.dens||0,0.44);st.flow.evo=(st.flow.evo||0)+(Math.random()-0.5)*1.5;}
+    st.grain=R_GRAIN;st.tex=JSON.parse(JSON.stringify(R_TEX));if(st.glass)st.glass.on=false;st.seed=Math.random();
+    return {st:st};
   });
 }
+function parentOrder(seed){return withSeed(seed,function(){return shuffle(RECIPE_FAVS.map(function(_,i){return i;}));});}
 var rTiles=[],rStates=[],rTW=60,rTH=130,rPending=false;
 function layoutRecipe(){
   var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('rGridWrap'),cs=getComputedStyle(wrap),gap=6;
@@ -920,17 +939,20 @@ function buildRecipe(){
   layoutRecipe();syncRecipeUI();renderRecipe();
 }
 function renderRecipe(){if(rPending)return;rPending=true;requestAnimationFrame(function(){rPending=false;
-  var r=recipeSettings();rStates=r.seeds.map(function(sd){return recipeState(r,sd);});
+  var r=recipeSettings(),ord=parentOrder(r.page);rStates=r.seeds.map(function(sd,i){return recipeState(r,sd,ord[i%ord.length]);});
   rStates.forEach(function(x,i){try{drawTo(rTiles[i],x.st,rTW,rTH);}catch(e){}});});}
-function syncRecipeUI(){var r=recipeSettings();$('rHue').value=Math.round(r.hue);$('rK1').value=r.a1;$('rK2').value=r.a2;
-  document.querySelectorAll('#rHarm button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.harm);});
-  var stops=[];for(var h=0;h<=360;h+=30)stops.push(oklchToHex(0.62,0.13,h));$('rHue').style.background='linear-gradient(to right,'+stops.join(',')+')';}
+function syncRecipeUI(){var r=recipeSettings();$('rHue').value=Math.round(r.hueOff);$('rK1').value=r.a1;$('rK2').value=r.a2;
+  document.querySelectorAll('#rHarm button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.pal);});
+  /* hue shift relative to each original: the bar is drawn for a blue picture, centre = as it was */
+  var stops=[];for(var h=60;h<=420;h+=30)stops.push(oklchToHex(0.62,0.13,h%360));$('rHue').style.background='linear-gradient(to right,'+stops.join(',')+')';}
 function showScreen(sc){store.screen=sc;save();$('recipe').classList.toggle('on',sc==='recipe');if(sc==='recipe'){if(!rTiles.length)buildRecipe();else{layoutRecipe();renderRecipe();}}}
 ['rHue','rK1','rK2'].forEach(function(id){$(id).addEventListener('input',function(){var r=recipeSettings(),v=parseFloat(this.value);
-  if(id==='rHue')r.hue=v;else if(id==='rK1')r.a1=v;else r.a2=v;renderRecipe();});
+  if(id==='rHue')r.hueOff=v;else if(id==='rK1')r.a1=v;else r.a2=v;renderRecipe();});
   $(id).addEventListener('change',function(){save();});});
-document.querySelectorAll('#rHarm button').forEach(function(b){b.onclick=function(){recipeSettings().harm=b.getAttribute('data-h');syncRecipeUI();renderRecipe();save();};});
-$('rMore').onclick=function(){var r=recipeSettings();r.seeds=r.seeds.map(function(){return Math.floor(Math.random()*1e9);});save();renderRecipe();};
+document.querySelectorAll('#rHarm button').forEach(function(b){b.onclick=function(){recipeSettings().pal=b.getAttribute('data-h');syncRecipeUI();renderRecipe();save();};});
+$('rMore').onclick=function(){var r=recipeSettings();r.page=newSeed();r.seeds=r.seeds.map(newSeed);save();renderRecipe();};
+/* double tap on a knob label returns it to the start position */
+[['rK1','a1'],['rK2','a2'],['rHue','hueOff']].forEach(function(x){var row=$(x[0]).parentNode;row.addEventListener('dblclick',function(){var r=recipeSettings();r[x[1]]=x[1]==='hueOff'?0:R_DEF[x[1]];syncRecipeUI();renderRecipe();save();});});
 $('rToPick').onclick=function(){showScreen('pick');};
 
 /* --- boot --- */

@@ -91,11 +91,11 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
   <div id="sendRow"><div id="markSeg"><button data-mk="like">Лучшее</button><button data-mk="rej">Лишнее</button></div><button id="send">Отправить</button></div>
 </div>
 <div id="recipe">
-  <div id="rTop"><b>Рецепт</b><span class="muted" id="rNote">фон и текстура · без стекла</span><button class="btn" id="rToPick">Отбор</button></div>
+  <div id="rTop"><b>Рецепт</b><span class="muted" id="rNote">потомки 40 ваших избранных</span><button class="btn" id="rToPick">Отбор</button></div>
   <div id="rGridWrap"><div id="rGrid"></div></div>
   <div id="rCtl">
-    <div class="rRow"><span class="lab">Оттенок</span><input type="range" id="rHue" min="0" max="360" step="1"></div>
-    <div class="rRow"><span class="lab"></span><div class="seg" id="rHarm"><button data-h="analog">Соседние</button><button data-h="compl">Контраст</button><button data-h="triad">Триада</button></div></div>
+    <div class="rRow"><span class="lab">Оттенок</span><input type="range" id="rHue" min="-180" max="180" step="1"></div>
+    <div class="rRow"><span class="lab"></span><div class="seg" id="rHarm"><button data-h="own">Своя</button><button data-h="analog">Соседние</button><button data-h="compl">Контраст</button><button data-h="triad">Триада</button></div></div>
     <div class="rRow"><span class="lab">Драма</span><input type="range" id="rK1" min="-1" max="1" step="0.01"><span class="lab r">Чисто</span></div>
     <div class="rRow"><span class="lab">Цвет</span><input type="range" id="rK2" min="-1" max="1" step="0.01"><span class="lab r">Свет</span></div>
     <button id="rMore">Ещё варианты</button>

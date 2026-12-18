@@ -37,7 +37,7 @@ ENGINE_PATCHES=[
 for a,b in ENGINE_PATCHES:
     assert engine.count(a)==1,('engine patch',a[:60],engine.count(a))
     engine=engine.replace(a,b)
-app=open('glass_sculpt.js').read()+'\n'+open('app.js').read()
+app=open('glass_sculpt.js').read()+'\n'+open('recipe_data.js').read()+'\n'+open('app.js').read()
 shell=open('shell.html').read()
 import datetime,json as _j
 ver=(datetime.datetime.utcnow()+datetime.timedelta(hours=4)).strftime('%Y.%m.%d-%H%M')
