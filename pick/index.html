@@ -694,7 +694,13 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:8,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+/* texture stage result (series 31–53): a clean surface. No micro-relief, mono grain of 1 px at 0.04 —
+   invisible, it only hides gradient banding. Colour and size of grain made no difference. */
+var TEX_FINAL={grain:0.04/0.6,gsize:0,gchroma:0,mott:0,mscale:0.5,xdet:0};
+function fixTexture(s){var D=s.D;s.frozen=s.frozen||{};s.probeStatus=s.probeStatus||{};
+  Object.keys(TEX_FINAL).forEach(function(k){D.mu[k]=TEX_FINAL[k];D.sig[k]=0.04;s.frozen[k]=1;s.probeStatus[k]='fixed';if(s.invisible)delete s.invisible[k];});
+  s.texDone=true;return s;}
+function newStore(){return fixTexture({v:9,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]});}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -753,6 +759,15 @@ function migrate(s){
     FM.concat(['xdet']).forEach(function(k){if(s.probeLog)delete s.probeLog[k];if(s.probeStatus)delete s.probeStatus[k];if(s.invisible)delete s.invisible[k];});
     if(s.probeStatus){['irreg','sep','relief','focus','bands','depth','oct'].forEach(function(k){s.probeStatus[k]='frozen';});}
     D.mu.xdet=0;s.pageItems=null;s.probe=null;s.pageCrop=null;s.v=8;}
+  if(s.v<9){
+    /* texture stage closed: its knobs become constants; next stage is glass */
+    if((s.page||1)>1||(s.seriesLiked||[]).length){
+      (s.learnLog=s.learnLog||[]).push({series:s.series,liked:(s.seriesLiked||[]).length,D:JSON.parse(JSON.stringify(D)),t:Date.now(),note:'tex stage closed'});
+      s.series=(s.series||1)+1;s.page=1;s.seriesLiked=[];s.seriesStats=null;}
+    fixTexture(s);
+    if(s.focus==='tex'||!s.focus)s.focus='glass';
+    s.pageItems=null;s.probe=null;s.lastProbe='';s.pageCrop=null;s.v=9;}
+  if(s.focus==='tex')s.focus='glass';
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -1327,7 +1342,6 @@ $('menu').onclick=function(){
   var mat=Math.round(glassMaturity(store.D)*100),open=bothOpen(store);
   var fc='<div class="row wrapr"><span class="muted">Режим:</span>'+
     '<button class="btn'+(store.focus==='bg'?' on':'')+'" data-fc="bg">Фон</button>'+
-    '<button class="btn'+(store.focus==='tex'?' on':'')+'" data-fc="tex">Текстура</button>'+
     '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button>'+
     '<button class="btn'+(store.focus==='both'?' on':'')+'" data-fc="both"'+(open?'':' disabled')+'>Вместе'+(open?'':' 🔒')+'</button></div>'+
     '<p class="muted">Зрелость стекла: <b>'+mat+'%</b>'+(open?' — режим «Вместе» открыт.':' — «Вместе» откроется с '+Math.round(MATURE*100)+'%.')+'</p>';
@@ -1373,7 +1387,7 @@ function showLearned(){
     return '<div class="lr"><span>'+CONT_LABEL[k]+tag+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}
   function cat(k){return '<div class="lr"><span>'+CAT_LABEL[k]+'</span><div class="cats">'+
     CATS[k].map(function(o,i){return '<em style="opacity:'+(0.35+0.65*Math.min(1,D.p[k][i]*2))+'">'+OPT_LABEL[o]+' '+Math.round(D.p[k][i]*100)+'%</em>';}).join('')+'</div></div>';}
-  var groups=[['tex','Текстура'],['bg','Фон (этап завершён)'],['glass','Стекло · зрелость '+Math.round(glassMaturity(D)*100)+'%']];
+  var groups=[['tex','Текстура (этап завершён: чистая поверхность)'],['bg','Фон (этап завершён)'],['glass','Стекло · зрелость '+Math.round(glassMaturity(D)*100)+'%']];
   var cur=store.focus;groups.sort(function(a,b){return (b[0]===cur)-(a[0]===cur);});
   var html=groups.map(function(gr){
     return '<h4 style="margin:14px 0 6px">'+gr[1]+'</h4>'+Object.keys(CATS).filter(function(k){return geneGroup(k)===gr[0];}).map(cat).join('')+
@@ -1469,7 +1483,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.18-1920';
+var APP_VERSION='2026.12.18-1927';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
