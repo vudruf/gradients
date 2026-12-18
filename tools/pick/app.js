@@ -12,11 +12,12 @@ var CONT={
   grefr:[0.2,1],gspec:[0.2,1],gscale:[0.6,1.6],gamt:[0,1],gthick:[0.02,0.12],gdisp:[0,1],gabs:[0,1],glight:[190,260],
   genvn:[1,6],genvw:[0.06,0.4],genvc:[0,1],genvr:[0,6.283],gfres:[0,1],gfpow:[1,5],gedge:[0,1],grim:[0,1],
   gcaus:[0,1],gcsoft:[0,1],gprof:[0,1],gtint:[0,1],gtamt:[0,0.8],gtexa:[0,1],gtexs:[0.5,2],grough:[0,1],
-  gssize:[0,1],ganiso:[0,1],gshsoft:[0,1],gshtint:[0,1]
+  gssize:[0,1],ganiso:[0,1],gshsoft:[0,1],gshtint:[0,1],
+  lspotY:[0.2,0.9],lspotS:[0.5,1.8]
 };
 /* starting point for glass-rendering genes (mu, sigma) */
 var GENE_INIT={gtexa:[0.3,0.3],grough:[0.2,0.25],gtamt:[0.25,0.3],gcaus:[0.3,0.3],gfres:[0.6,0.3],gedge:[0.4,0.3],
-  grim:[0.4,0.3],gprof:[0.3,0.3],gssize:[0.4,0.3],genvn:[0.4,0.3],genvw:[0.4,0.3]};
+  grim:[0.4,0.3],gprof:[0.3,0.3],gssize:[0.4,0.3],genvn:[0.4,0.3],genvw:[0.4,0.3],lspotY:[0.6,0.25],lspotS:[0.45,0.3]};
 var GLASS_KEYS={};['grefr','gspec','gscale','gamt','gthick','gdisp','gabs','glight','genvn','genvw','genvc','genvr','gfres','gfpow','gedge',
   'grim','gcaus','gcsoft','gprof','gtint','gtamt','gtexa','gtexs','grough','gssize','ganiso','gshsoft','gshtint','glass','genv','gtex'
   ].forEach(function(k){GLASS_KEYS[k]=1;});
@@ -27,7 +28,7 @@ var CONT_LABEL={hue:'Оттенок',contrast:'Контраст палитры',
   genvn:'Число полос света',genvw:'Ширина полос света',genvc:'Контраст отражений',genvr:'Поворот студии',gfres:'Сила отражения',
   gfpow:'Крутизна Френеля',gedge:'Тёмная кайма',grim:'Светлый внутренний контур',gcaus:'Каустика',gcsoft:'Мягкость каустики',
   gprof:'Профиль: круглый → плоский',gtint:'Оттенок стекла',gtamt:'Окраска толщи',gtexa:'Сила фактуры',gtexs:'Масштаб фактуры',
-  grough:'Шероховатость',gssize:'Размер блика',ganiso:'Вытянутость блика',gshsoft:'Мягкость тени',gshtint:'Цветная тень'};
+  grough:'Шероховатость',gssize:'Размер блика',ganiso:'Вытянутость блика',gshsoft:'Мягкость тени',gshtint:'Цветная тень',lspotY:'Высота светлого пятна',lspotS:'Размер светлого пятна'};
 var CATS={harm:['mono','analog','compl','triad'],comp:['grid','wave','center','diag','top','bottom'],
   flow:['off','on'],medium:['off','on'],glass:['off','ribbons','folds','strands','waves'],
   genv:['stripes','ring','window','sky'],gtex:['smooth','ripple','flutes','hammered']};
@@ -46,7 +47,7 @@ function initDist(){
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CAT_INIT[k]?CAT_INIT[k].slice():CATS[k].map(function(){return 1/n;});});
   return D;
 }
-function newStore(){return {v:4,focus:'bg',unlock:false,fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:5,focus:'bg',unlock:false,frozen:{},probeLog:{},probeStatus:{},lastProbe:'',fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
 /* bring older saved models up to the current genome without losing what was learned */
 function migrate(s){
   if(!s||!s.D)return s;var D=s.D;
@@ -62,6 +63,7 @@ function migrate(s){
     s.v=2;}
   if(s.v<3){s.v=3;}
   if(s.v<4){if(s.focus!=='glass')s.focus='bg';s.pageItems=null;s.v=4;}
+  if(s.v<5){s.frozen=s.frozen||{};s.probeLog=s.probeLog||{};s.probeStatus=s.probeStatus||{};s.lastProbe='';s.pageItems=null;s.v=5;}
   if(s.focus==='both'&&!bothOpen(s))s.focus='bg';
   return s;
 }
@@ -85,7 +87,7 @@ function r3(x){return Math.round(x*1000)/1000;}
 function sampleGenome(D,explore,focus){
   var fg=focus==='glass',g={c:{},k:{},x:explore?1:0};g.f=focus||'bg';
   Object.keys(CONT).forEach(function(k){
-    if(fg&&!GLASS_KEYS[k]){g.c[k]=r3(D.mu[k]);return;}
+    if((fg&&!GLASS_KEYS[k])||(store&&store.frozen&&store.frozen[k])){g.c[k]=r3(D.mu[k]);return;}
     var s=explore?Math.max(D.sig[k],0.4):D.sig[k],v=D.mu[k]+s*gauss();
     g.c[k]=r3(k==='hue'?((v%1)+1)%1:clamp(v,0,1));});
   Object.keys(CATS).forEach(function(k){
@@ -111,9 +113,133 @@ function stateFromGenome(g){
     glass:glassFromGenome(g)};
   for(var i=0;i<n;i++)state.pts.push({x:0.5,y:0.5,r:0.3,c:'#7f7f7f',a:1,lp:false,lc:false});
   applyPalette(genPalette(n,state.auto,[]));placePositions();
+  state.cx=V(g,'contrast');state.hx=V(g,'hue');
+  if(g.c.lspotY!=null)placeSpot(state,V(g,'lspotY'),V(g,'lspotS'));
   var out=state;state={fmt:store.fmt,auto:{clock:true}};
   return out;
 }
+
+/* ===== layout & single-gene edits on an existing picture ===== */
+function brightest(st){var b=null,bl=-1;st.pts.forEach(function(p){var L=Lof(p);if(L>bl){bl=L;b=p;}});return b;}
+function placeSpot(st,y,sz){
+  var b=brightest(st);if(!b)return;
+  var f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0];
+  if(f.id!=='ipad')y=Math.max(y,0.3);
+  if(b.r0==null)b.r0=b.r;b.y=y;b.r=clamp(b.r0*sz,0.05,0.9);st.spotY=y;st.spotS=sz;
+}
+function recolor(st,fn){st.pts.forEach(function(p){var L=hexToOklab(p.c);p.c=labToHex(fn(L));});}
+function setContrast(st,x){
+  var r=CONT.contrast,u=(x-r[0])/(r[1]-r[0]),old=st.cx==null?0.7:st.cx,uo=(old-r[0])/(r[1]-r[0]);
+  var ratio=(0.15+1.7*u)/(0.15+1.7*uo),m=0,n=st.pts.length;
+  st.pts.forEach(function(p){m+=Lof(p);});m/=n;
+  recolor(st,function(L){return [clamp(m+(L[0]-m)*ratio,0.02,0.98),L[1],L[2]];});st.cx=x;
+}
+function setHue(st,x){
+  var old=st.hx==null?x:st.hx,a=(x-old)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+  recolor(st,function(L){return [L[0],L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca];});st.hx=x;
+}
+var GLASS_FIELD={grefr:'refr',gspec:'spec',gscale:'scale',gamt:'amount',gthick:'thick',gdisp:'disp',gabs:'absorb',glight:'light',
+  genvn:'envN',genvw:'envW',genvc:'envC',genvr:'envRot',gfres:'fres',gfpow:'fpow',gedge:'edge',grim:'rim',gcaus:'caus',gcsoft:'csoft',
+  gprof:'prof',gtint:'tint',gtamt:'tamt',gtexa:'texa',gtexs:'texs',grough:'rough',gssize:'ssize',ganiso:'aniso',gshsoft:'shsoft',gshtint:'shtint'};
+var FLOW_GENES={warp:1,iter:1,oct:1,scale:1,dens:1,bands:1},MED_GENES={depth:1,focus:1,relief:1,irreg:1,sep:1};
+var STRUCT_GENES={npts:1,chaos:1};           /* change the layout itself: varied by regeneration, not by edits */
+/* apply one gene (u in 0..1) to a finished picture without regenerating it */
+function applyGene(st,k,u){
+  var r=CONT[k],x=r[0]+(r[1]-r[0])*u;
+  if(k==='soft'||k==='sat'||k==='grain'||k==='vig'){st[k]=x;return;}
+  if(k==='contrast'){setContrast(st,x);return;}
+  if(k==='hue'){setHue(st,x);return;}
+  if(k==='lspotY'){placeSpot(st,x,st.spotS==null?1:st.spotS);return;}
+  if(k==='lspotS'){placeSpot(st,st.spotY==null?0.6:st.spotY,x);return;}
+  if(FLOW_GENES[k]){if(k==='iter'||k==='oct')x=Math.floor(x);
+    if(k==='warp'||k==='dens'){if(st.flow.warp>0||k==='warp')st.flow[k]=x;}else st.flow[k]=x;return;}
+  if(MED_GENES[k]){if(k==='depth'){st.medium.depth=x;}else st.medium[k]=x;return;}
+  if(GLASS_FIELD[k]&&st.glass){st.glass[GLASS_FIELD[k]]=(k==='genvn')?Math.round(x):x;}
+}
+
+/* ===== elite pool, descendants and probes ===== */
+var PROBE_EVERY=3;
+function modeFits(fv){
+  var on=fv.st&&fv.st.glass&&fv.st.glass.on;
+  if(store.focus==='bg')return !on;
+  if(store.focus==='glass')return !!on;
+  return true;
+}
+function elites(){return store.favorites.filter(function(fv){return fv.st&&fv.g&&fv.g.c&&modeFits(fv);});}
+function pickParent(pool){var w=pool.map(function(_,i){return Math.exp(-i/15);}),sw=w.reduce(function(a,b){return a+b;},0),r=rnd()*sw;
+  for(var i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i];}return pool[0];}
+function geneInMode(k){if(store.focus==='bg')return !GLASS_KEYS[k];if(store.focus==='glass')return !!GLASS_KEYS[k];return true;}
+function childOf(par,bgState){
+  var g=JSON.parse(JSON.stringify(par.g));g.f=store.focus;g.d=1;delete g.x;delete g.p;
+  var st=JSON.parse(JSON.stringify(par.st));st.fmt=store.fmt;st.seed=rnd();
+  Object.keys(CONT).forEach(function(k){
+    if(store.frozen[k]||STRUCT_GENES[k]||!geneInMode(k))return;
+    if(g.c[k]==null)g.c[k]=r3(store.D.mu[k]);
+    if(rnd()<0.5){var v=g.c[k]+0.35*store.D.sig[k]*gauss();g.c[k]=r3(k==='hue'?((v%1)+1)%1:clamp(v,0,1));applyGene(st,k,g.c[k]);}
+  });
+  if(store.focus!=='glass'){st.pts.forEach(function(p){if(p.r0!=null)return;p.x=clamp(p.x+(rnd()-0.5)*0.08,0,1);p.y=clamp(p.y+(rnd()-0.5)*0.08,0,1);p.r=clamp(p.r*(0.9+0.2*rnd()),0.05,0.9);});}
+  if(store.focus==='glass'&&bgState){var gl=st.glass;st=JSON.parse(JSON.stringify(bgState));st.glass=gl;}
+  return {g:g,st:st,like:false};
+}
+function pOn(k){return store.D.p[k][1];}
+function probeCandidates(base){
+  return Object.keys(CONT).filter(function(k){
+    if(store.frozen[k]||STRUCT_GENES[k]||k==='hue'||!geneInMode(k))return false;
+    if(FLOW_GENES[k]&&!(base.st.flow.warp>0))return false;
+    if(MED_GENES[k]&&!(base.st.medium.depth>0)&&k!=='depth')return false;
+    if(k==='depth'&&pOn('medium')<0.1)return false;
+    if(GLASS_KEYS[k]&&!(base.st.glass&&base.st.glass.on))return false;
+    return true;});
+}
+function buildProbe(){
+  var pool=elites();if(!pool.length)return null;
+  var base=pool[Math.floor(rnd()*Math.min(pool.length,8))];
+  var cand=probeCandidates(base).filter(function(k){return k!==store.lastProbe;});if(!cand.length)return null;
+  cand.sort(function(a,b){
+    function sc(k){var n=(store.probeLog[k]||[]).length;return store.D.sig[k]*(1-Math.min(1,n/3))+rnd()*0.04;}
+    return sc(b)-sc(a);});
+  /* visibility check: render the two extremes small and compare; an invisible gene wastes a probe page */
+  var k=null;
+  for(var t=0;t<Math.min(5,cand.length)&&!k;t++){
+    var kk=cand[t],a=JSON.parse(JSON.stringify(base.st)),b=JSON.parse(JSON.stringify(base.st));a.fmt=b.fmt=store.fmt;
+    applyGene(a,kk,0);applyGene(b,kk,1);
+    if(visibleDiff(a,b)>=3)k=kk;
+    else{store.invisible=store.invisible||{};store.invisible[kk]=(store.invisible[kk]||0)+1;
+      if(store.invisible[kk]>=3){store.frozen[kk]=true;store.probeStatus[kk]='invisible';}}
+  }
+  if(!k)return null;
+  var items=[];
+  for(var i=0;i<PER;i++){var u=i/(PER-1);
+    var g=JSON.parse(JSON.stringify(base.g));g.f=store.focus;g.p=k;delete g.x;delete g.d;g.c[k]=r3(u);
+    var st=JSON.parse(JSON.stringify(base.st));st.fmt=store.fmt;applyGene(st,k,u);
+    items.push({g:g,st:st,like:false});}
+  store.lastProbe=k;
+  return {gene:k,items:items};
+}
+var vc1=document.createElement('canvas');
+function smallPixels(st){var w=40,h=Math.round(40*(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).h/(FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0]).w);
+  R.draw(st,w,h);vc1.width=w;vc1.height=h;var c=vc1.getContext('2d');c.drawImage(glc,0,0);return c.getImageData(0,0,w,h).data;}
+function visibleDiff(a,b){var p=smallPixels(a),q=smallPixels(b),s=0,n=0;
+  for(var i=0;i<p.length;i+=4){s+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);n+=3;}return s/n;}
+/* probes: consistent picks → the gene matters (set and narrow it); scattered picks → indifferent (freeze it) */
+function applyProbes(){
+  var out=[];
+  Object.keys(store.probeLog).forEach(function(k){
+    var log=store.probeLog[k],picks=log.filter(function(e){return e.u!=null;}).map(function(e){return e.u;}),none=log.length-picks.length;
+    if(store.frozen[k]||store.probeStatus[k]==='important'&&log.length<4)return;
+    if(picks.length>=2){
+      var m=picks.reduce(function(a,b){return a+b;},0)/picks.length,sd=Math.sqrt(picks.reduce(function(a,b){return a+(b-m)*(b-m);},0)/picks.length);
+      if(sd<=0.18&&none<=picks.length){store.D.mu[k]=0.3*store.D.mu[k]+0.7*m;store.D.sig[k]=clamp(sd*0.8+0.04,0.05,0.2);
+        store.probeStatus[k]='important';out.push(CONT_LABEL[k]+' — важен (≈'+Math.round(m*100)+'% шкалы)');}
+      else if(sd>=0.28||none>picks.length){store.frozen[k]=true;store.probeStatus[k]='frozen';out.push(CONT_LABEL[k]+' — безразличен, заморожен');}
+    }else if(picks.length===1&&log.length===1){store.D.mu[k]=0.6*store.D.mu[k]+0.4*picks[0];}
+    else if(none>=2&&!picks.length){store.frozen[k]=true;store.probeStatus[k]='frozen';out.push(CONT_LABEL[k]+' — безразличен, заморожен');}
+  });
+  return out;
+}
+/* what the picture actually shows (for the analysis): light spot position/size, mean lightness */
+function feats(st){var b=brightest(st),mL=0;st.pts.forEach(function(p){mL+=Lof(p);});
+  return b?{lx:r3(b.x),ly:r3(b.y),lr:r3(b.r),lL:r3(Lof(b)),mL:r3(mL/st.pts.length)}:null;}
 
 /* glass: keep shapes apart with even margins, inside the frame and below the clock */
 function tidyGlass(shapes,fmtId){
@@ -223,13 +349,21 @@ function buildPage(){
   /* a page generated in another mode (or by an older version) is regenerated for the current mode */
   if(store.pageItems&&store.pageItems.some(function(it){return (it.g.f||'all')!==store.focus;}))store.pageItems=null;
   if(!store.pageItems){
-    var ex=shuffle([0,1,2,3,4,5,6,7,8]).slice(0,EXPLORE);
-    store.pageItems=[];
-    var bgState=null;
-    for(var i=0;i<PER;i++){var g=sampleGenome(store.D,ex.indexOf(i)>=0,store.focus),st;
-      if(store.focus==='glass'){if(!bgState)bgState=stateFromGenome(g);st=JSON.parse(JSON.stringify(bgState));st.glass=glassFromGenome(g);}
-      else st=stateFromGenome(g);
-      store.pageItems.push({g:g,st:st,like:false});}
+    store.probe=null;
+    var pr=(store.page%PROBE_EVERY===0)?buildProbe():null;
+    if(pr){store.pageItems=pr.items;store.probe=pr.gene;}
+    else{
+      var pool=elites(),nDesc=pool.length?4:0,slots=shuffle([0,1,2,3,4,5,6,7,8]);
+      var ex=slots.slice(0,EXPLORE),ds=slots.slice(EXPLORE,EXPLORE+nDesc);
+      store.pageItems=[];var bgState=null;
+      for(var i=0;i<PER;i++){
+        if(store.focus==='glass'&&!bgState){bgState=stateFromGenome(sampleGenome(store.D,false,'glass'));}
+        if(ds.indexOf(i)>=0){store.pageItems.push(childOf(pickParent(pool),bgState));continue;}
+        var g=sampleGenome(store.D,ex.indexOf(i)>=0,store.focus),st;
+        if(store.focus==='glass'){st=JSON.parse(JSON.stringify(bgState));st.glass=glassFromGenome(g);}
+        else st=stateFromGenome(g);
+        store.pageItems.push({g:g,st:st,like:false});}
+    }
     save();
   }
   var grid=$('grid');grid.innerHTML='';renderQueue=[];
@@ -240,13 +374,15 @@ function buildPage(){
     attachTile(d,i);grid.appendChild(d);
     renderQueue.push({cv:cv,st:it.st,w:tileW,h:tileH});
   });
-  layoutGrid();
+  updateHeader();layoutGrid();
   renderQueue.forEach(function(j){j.w=tileW;j.h=tileH;});
-  pump();updateHeader();
+  pump();
 }
 function updateHeader(){
   var n=store.pageItems?store.pageItems.filter(function(x){return x.like;}).length:0;
   $('hdr').textContent='Серия '+store.series+' · '+store.page+'/'+PAGES+({bg:' · фон',glass:' · стекло',both:' · вместе'}[store.focus]||'');
+  var pb=$('probeBar');if(store.probe){pb.textContent='Проба: '+CONT_LABEL[store.probe]+' · мин → макс';pb.style.display='';}
+  else pb.style.display='none';
   $('send').textContent=n?('Отправить · '+n):'Отправить';
 }
 function attachTile(el,i){
@@ -260,18 +396,23 @@ function attachTile(el,i){
 }
 $('send').onclick=function(){
   var items=store.pageItems||[];
-  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,
-    items:items.map(function(it){return {g:it.g,like:it.like?1:0};})};
+  var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,probe:store.probe||null,
+    items:items.map(function(it){return {g:it.g,like:it.like?1:0,z:feats(it.st)};})};
   store.history.push(rec);pushPage(rec);
-  items.forEach(function(it){if(it.like){store.seriesLiked.push(it.g);
+  if(store.probe){
+    var us=items.filter(function(it){return it.like;}).map(function(it){return it.g.c[store.probe];});
+    (store.probeLog[store.probe]=store.probeLog[store.probe]||[]).push({u:us.length?r3(us.reduce(function(a,b){return a+b;},0)/us.length):null,n:us.length,t:Date.now()});
+  }
+  items.forEach(function(it){if(it.like){if(!store.probe)store.seriesLiked.push(it.g);
     store.favorites.unshift({st:it.st,g:it.g,t:Date.now()});}});
+  store.probe=null;
   if(store.favorites.length>60)store.favorites.length=60;
   store.pageItems=null;
   if(store.page>=PAGES){
-    var res=updateDist(store.D,store.seriesLiked);
+    var res=updateDist(store.D,store.seriesLiked),probeNotes=applyProbes();
     var srec={series:store.series,liked:res.n,before:res.before,D:JSON.parse(JSON.stringify(store.D)),t:Date.now()};
     store.learnLog.push({series:store.series,liked:res.n,D:srec.D,t:srec.t});pushSeries(srec);
-    var html=summaryHTML(res,store.D);
+    var html=summaryHTML(res,store.D)+(probeNotes.length?'<p><b>Пробы:</b><br>'+probeNotes.join('<br>')+'</p>':'');
     store.series++;store.page=1;store.seriesLiked=[];store.brainT=Date.now();save();pushBrain();
     openSheet('Серия '+(store.series-1)+' завершена',html+'<p class="muted">Следующая серия строится уже на обновлённых настройках.</p>');
   }else{store.page++;store.brainT=Date.now();save();pushBrain();}
@@ -355,10 +496,11 @@ function showLearned(){
   var D=store.D,rows=Object.keys(CONT).map(function(k){
     var m=D.mu[k],s=D.sig[k],l=Math.max(0,m-s),r=Math.min(1,m+s);
     var bg=k==='hue'?'background:linear-gradient(to right,'+[0,60,120,180,240,300,360].map(function(h){return oklchToHex(0.68,0.15,h);}).join(',')+')':'';
-    return '<div class="lr"><span>'+CONT_LABEL[k]+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}).join('');
+    var tag=store.probeStatus[k]==='invisible'?' ◌':(store.frozen[k]?' ❄︎':(store.probeStatus[k]==='important'?' ★':''));
+    return '<div class="lr"><span>'+CONT_LABEL[k]+tag+'</span><div class="bar" style="'+bg+'"><i style="left:'+(l*100)+'%;width:'+((r-l)*100)+'%"></i><b style="left:'+(m*100)+'%"></b></div></div>';}).join('');
   var cats=Object.keys(CATS).map(function(k){return '<div class="lr"><span>'+CAT_LABEL[k]+'</span><div class="cats">'+
     CATS[k].map(function(o,i){return '<em style="opacity:'+(0.35+0.65*Math.min(1,D.p[k][i]*2))+'">'+OPT_LABEL[o]+' '+Math.round(D.p[k][i]*100)+'%</em>';}).join('')+'</div></div>';}).join('');
-  openSheet('Что выучено','<p>Зрелость стекла: <b>'+Math.round(glassMaturity(D)*100)+'%</b></p>'+cats+rows+'<p class="muted">Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
+  openSheet('Что выучено','<p>Зрелость стекла: <b>'+Math.round(glassMaturity(D)*100)+'%</b></p>'+cats+rows+'<p class="muted">★ — важен по пробам, ❄︎ — безразличен и заморожен, ◌ — незаметен в вашем стиле. Светлая полоса — диапазон, в котором генерируются варианты; узкая полоса значит, что параметр для вас важен.</p>');
 }
 function doExport(){
   var data={app:'gradients-pick',version:1,exportedAt:new Date().toISOString(),format:store.fmt,series:store.series-1,
@@ -372,7 +514,7 @@ function doExport(){
 
 /* --- sync with the artifact database (Claude reads it for the evolution analysis) --- */
 var db=null,dl=null;
-function brainDoc(){return {v:store.v||2,unlock:!!store.unlock,D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
+function brainDoc(){return {v:store.v||2,unlock:!!store.unlock,frozen:store.frozen,probeLog:store.probeLog,probeStatus:store.probeStatus,invisible:store.invisible||{},D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
 function pushBrain(){if(!db)return;db.doc('state/brain').set(brainDoc()).catch(function(){});}
 function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t).set(rec).catch(function(){});}
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
@@ -387,7 +529,7 @@ function connectDb(){
       var r=snap.exists?snap.data():null;
       if(r&&r.D&&(r.t||0)>(store.brainT||0)){
         store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;
-        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;migrate(store);save();buildPage();
+        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;store.frozen=r.frozen||store.frozen||{};store.probeLog=r.probeLog||store.probeLog||{};store.probeStatus=r.probeStatus||store.probeStatus||{};migrate(store);save();buildPage();
         toast('Обучение подтянуто из облака');
       }else if(!r)pushBrain();
     }).catch(function(){});
