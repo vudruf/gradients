@@ -1572,7 +1572,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-0125';
+var APP_VERSION='2026.12.19-0137';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1616,6 +1616,21 @@ function setNpts(st,n){
     var L=hexToOklab(q.c),a=(Math.random()-0.5)*0.5,ca=Math.cos(a),sa=Math.sin(a);
     q.c=labToHex([clamp(L[0]+(Math.random()-0.5)*0.12,0.03,0.97),L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);pts.push(q);}
 }
+/* The same as setNpts, but smooth for the knobs: the number of colours may be fractional — the next colour
+   to leave fades out, the next to arrive fades in — and the same random numbers are drawn whatever the
+   count, so every other detail of the picture stays put while a knob moves. Returns the brightest colour. */
+function fadeNpts(st,n){
+  n=clamp(n,4,10);var b=brightest(st),n0=st.pts.length,others=st.pts.filter(function(p){return p!==b;}),i,j,t;
+  var order=others.slice();for(i=order.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=order[i];order[i]=order[j];order[j]=t;}
+  var adds=[];for(i=0;i<Math.max(0,10-n0);i++){var src=others.concat(adds);if(!src.length)src=st.pts;
+    var q=JSON.parse(JSON.stringify(src[Math.floor(Math.random()*src.length)]));delete q.r0;
+    q.x=clamp(q.x+(Math.random()-0.5)*0.3,0,1);q.y=clamp(q.y+(Math.random()-0.5)*0.3,0,1);q.r=(q.r||0.4)*0.85;
+    var L=hexToOklab(q.c),an=(Math.random()-0.5)*0.5,ca=Math.cos(an),sa=Math.sin(an);
+    q.c=labToHex([clamp(L[0]+(Math.random()-0.5)*0.12,0.03,0.97),L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);adds.push(q);}
+  var gone=n0-n,more=n-n0,fw=function(f){return f;};
+  order.forEach(function(p,k){var f=clamp(1-(gone-k),0,1);p.a=(p.a==null?1:p.a)*fw(f);});
+  adds.forEach(function(p,k){var f=clamp(more-k,0,1);p.a=(p.a==null?1:p.a)*fw(f);st.pts.push(p);});
+  return b;}
 function recipeState(r,seed,pi){
   return withSeed(seed,function(){
     var P=RECIPE_FAVS[pi],st=JSON.parse(JSON.stringify(P.st));
@@ -1629,11 +1644,11 @@ function recipeState(r,seed,pi){
     var d1=RECIPE.k1.delta,d2=RECIPE.k2.delta,A=r.a1-R_DEF.a1,B=r.a2-R_DEF.a2;
     var cur={contrast:st.cx==null?0.7:st.cx,sat:st.sat,soft:st.soft,vig:st.vig,lspotS:st.spotS==null?1:st.spotS};
     Object.keys(cur).forEach(function(k){applyGene(st,k,uOf(k,cur[k]+A*d1[k]+B*d2[k]+(Math.random()-0.5)*2*R_MUT[k]));});
-    setNpts(st,st.pts.length+A*d1.npts+B*d2.npts);
-    var bb=brightest(st);st.pts.forEach(function(p){if(p===bb)return;p.x=clamp(p.x+(Math.random()-0.5)*0.08,0,1);p.y=clamp(p.y+(Math.random()-0.5)*0.08,0,1);});
+    var bb=fadeNpts(st,st.pts.length+A*d1.npts+B*d2.npts);st.pts.forEach(function(p){if(p===bb)return;p.x=clamp(p.x+(Math.random()-0.5)*0.08,0,1);p.y=clamp(p.y+(Math.random()-0.5)*0.08,0,1);});
     var h0=st.hx==null?240:st.hx;applyGene(st,'hue',uOf('hue',((h0+r.hueOff+(Math.random()-0.5)*16)%360+360)%360));
     if(st.flow.warp>0){st.flow.warp=Math.min(st.flow.warp,0.56);st.flow.dens=Math.min(st.flow.dens||0,0.44);st.flow.evo=(st.flow.evo||0)+(Math.random()-0.5)*1.5;}
     st.grain=R_GRAIN;st.tex=JSON.parse(JSON.stringify(R_TEX));if(st.glass)st.glass.on=false;st.seed=Math.random();
+    st.pts=st.pts.filter(function(p){return p.a>0.002;});  /* fully faded colours leave */
     return {st:st};
   });
 }
