@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Отбор">
+<meta name="theme-color" content="#000000">
+<title>Градиенты · Отбор</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--line:rgba(255,255,255,.1);--muted:#9a9aa2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
+#top{display:flex;align-items:center;gap:8px;min-height:40px}
+#hdr{flex:1;font-weight:600;font-size:15px}
+#gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0}
+#grid{display:grid;gap:6px;justify-content:center}
+.tile{position:relative;border-radius:10px;overflow:hidden;background:#111;touch-action:manipulation;-webkit-touch-callout:none}
+.tile canvas{display:block;width:100%;height:100%}
+.tile::after{content:'';position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none}
+.tile.sel::after{box-shadow:inset 0 0 0 3px #0a84ff}
+.tile .ck{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;background:#0a84ff;color:#fff;font-size:13px;font-weight:700;display:none;align-items:center;justify-content:center}
+.tile.sel .ck{display:flex}
+#send{width:100%;padding:14px;border-radius:14px;border:0;background:#0a84ff;color:#fff;font:600 17px -apple-system,system-ui,sans-serif}
+.btn{background:rgba(255,255,255,.1);border:0;color:#fff;font:inherit;font-size:14px;padding:9px 13px;border-radius:999px;white-space:nowrap}
+.btn.on{background:rgba(255,255,255,.28)}
+.btn.primary{background:#fff;color:#000;font-weight:600}
+.btn.danger{background:rgba(255,69,58,.22);color:#ff6b61}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0}.wrapr{flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px}
+#pv,#sheet{position:fixed;inset:0;display:none;z-index:10}
+#pv{background:rgba(0,0,0,.95);flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+#pv.on{display:flex}
+#pv canvas,#pv img{border-radius:14px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#pvHint{margin:0;text-align:center;color:var(--muted);font-size:13px;max-width:420px;min-height:1em}
+#sheet{background:rgba(0,0,0,.5)}
+#sheet.on{display:block}
+#sheetCard{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow-y:auto;background:#1c1c1e;border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 18px)}
+#shHead{display:flex;align-items:center;margin-bottom:6px}#shTitle{flex:1;font-weight:600;font-size:17px}
+.lr{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.lr span{color:var(--muted)}
+.bar{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.08)}
+.bar i{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.28);border-radius:5px}
+.bar b{position:absolute;top:-3px;width:3px;height:16px;margin-left:-1.5px;background:#fff;border-radius:2px}
+.cats{display:flex;flex-wrap:wrap;gap:4px 10px}.cats em{font-style:normal;font-size:12px}
+.favgrid{display:flex;flex-wrap:wrap;gap:8px}.fav{border-radius:8px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:rgba(30,30,32,.96);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;white-space:nowrap}
+#toast.on{opacity:1}
+#busy{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
+#busy.on{display:flex}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><div id="hdr">Серия 1 · страница 1 из 10</div><span id="sync" class="muted"></span><button class="btn" id="menu">⋯</button></div>
+  <div id="gridWrap"><div id="grid"></div></div>
+  <button id="send">Отправить</button>
+</div>
+<div id="pv">
+  <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">
+  <p id="pvHint"></p>
+  <div class="row wrapr" style="justify-content:center">
+    <button class="btn" id="pvLike">Нравится</button>
+    <button class="btn primary" id="pvSave">Сохранить PNG</button>
+    <button class="btn primary" id="pvShare" style="display:none">Сохранить в Фото</button>
+    <button class="btn" id="pvClose">Закрыть</button>
+  </div>
+</div>
+<div id="sheet"><div id="sheetCard"><div id="shHead"><div id="shTitle"></div><button class="btn" id="shClose">Готово</button></div><div id="shBody"></div></div></div>
+<div id="busy">Рендер…</div>
+<div id="toast"></div>
+<script>
+(function(){
+'use strict';
+/*__ENGINE__*/
+/*__APP__*/
+})();
+</script>
+</body>
+</html>
