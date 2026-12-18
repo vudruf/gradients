@@ -24,14 +24,18 @@ ENGINE_PATCHES=[
  ("gl.uniform4fv(u.uGS,GU.S);gl.uniform1fv(u.uGC,GU.C);",
   "gl.uniform4fv(u.uGS,GU.S);gl.uniform1fv(u.uGC,GU.C);var gx=GU.x||[0,1,1,0];gl.uniform4f(u.uGX,gx[0],gx[1],gx[2],gx[3]);gl.uniform1f(u.uGM,GU.mag==null?1:GU.mag);"),
  ("return {gl:gl,draw:function(st,w,h){",
-  "return {gl:gl,draw:function(st,w,h,view){var VW=view||{x:0,y:0,w:1,h:1,fw:w,fh:h},FA=VW.fw/VW.fh,TX=st.tex||{};"),
+  "return {gl:gl,draw:function(st,w,h,view){var VW=view||{x:0,y:0,w:1,h:1,fw:w,fh:h},FA=VW.fw/VW.fh,TX=st.tex||{};"
+  # grain size can be tied to the picture (gsizeRel = share of its width): one screen point at any render size;
+  # strength is matched to how a point-sized grain looks when the screen softens it
+  "var GS=TX.gsizeRel?Math.max(0.6,TX.gsizeRel*VW.fw):(TX.gsize||1),GK=TX.gsizeRel?(GS<1?1:0.82/(1+0.7*Math.min(1,GS-1))):1;"),
+ ("gl.uniform1f(u.uGrain,st._showZ?0:st.grain);","gl.uniform1f(u.uGrain,st._showZ?0:st.grain*GK);"),
  ("gl.uniform2f(u.uRes,w,h);gl.uniform1i(u.uN,n);",
   "gl.uniform2f(u.uRes,w,h);gl.uniform1i(u.uN,n);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform1f(u.uAsp,FA);"
   "gl.uniform1f(u.uXOct,(TX.xdet||0)*3*Math.max(0,Math.min(1,Math.log2(VW.fh/700)/1.9)));"),
  ("var ml=mediumLab(st,w/h);","var ml=mediumLab(st,FA);"),
  ("gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);",
   "gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform2f(u.uFull,VW.fw,VW.fh);"
-  "gl.uniform1f(u.uGSize,TX.gsize||1);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);"),
+  "gl.uniform1f(u.uGSize,GS);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);"),
  ("var GU=glassUniforms(st,w/h);","var GU=glassUniforms(st,FA);"),
 ]
 for a,b in ENGINE_PATCHES:

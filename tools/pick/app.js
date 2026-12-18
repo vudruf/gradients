@@ -883,7 +883,7 @@ var RECIPE={"name": "рецепт-1", "from": "series 20-30 background (530 pict
 /* Recipe v2: every tile is a descendant of one of your 40 kept backgrounds. The knobs move each child from the
    parent's own position along the learned directions; at the default knob positions you get the parents themselves,
    slightly mutated. Flows stay in the gentle range you liked, grain is 0.12 (still accepted at full size). */
-var R_DEF={a1:RECIPE.k1.default,a2:RECIPE.k2.default},R_GRAIN=0.12,R_TEX={gsize:1,gchroma:0,mott:0,mscale:30,xdet:0};
+var R_DEF={a1:RECIPE.k1.default,a2:RECIPE.k2.default},R_GRAIN=0.12,R_TEX={gsize:1,gsizeRel:1/440,gchroma:0,mott:0,mscale:30,xdet:0};   /* grain of one screen point, soft: the look you liked */
 var R_MUT={contrast:0.06,sat:0.08,soft:0.2,vig:0.04,lspotS:0.1};
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 function withSeed(seed,fn){var o=Math.random;Math.random=mulberry(seed);try{return fn();}finally{Math.random=o;}}
