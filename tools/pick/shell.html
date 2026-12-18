@@ -99,8 +99,9 @@ body.wall #wall{display:block}body.wall #app,body.wall #recipe,body.wall #rFull{
 #wPad.on{opacity:1;transition:opacity .1s}#wDot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
 #wBar{position:absolute;left:18px;right:18px;bottom:max(calc(env(safe-area-inset-bottom) + 14px),calc(var(--gapB,0px) + 14px));display:flex;align-items:center;gap:14px}
 #wall.zfill #wBar{bottom:calc(env(safe-area-inset-bottom) + 14px)}
-#wHue{flex:1;-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;margin:0;opacity:.8;outline:none;touch-action:pan-x}
-#wHue::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.55)}
+#wHue{flex:1;height:46px;position:relative;touch-action:none}
+#wTrack{position:absolute;left:0;right:0;top:16px;height:14px;border-radius:7px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+#wKnob{position:absolute;top:10px;width:26px;height:26px;margin-left:-13px;border-radius:50%;box-sizing:border-box;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
 #wSave{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:0;transition:opacity .2s}
 #wPal{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:0}
 #wSave.busy{opacity:.45}#wSave.ready{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
@@ -138,7 +139,7 @@ body.wall #wall{display:block}body.wall #app,body.wall #recipe,body.wall #rFull{
   </div>
 </div>
 <div id="wall"><canvas id="wCv"></canvas><div id="wPad"><i id="wDot"></i></div>
-  <div id="wBar"><button id="wPal"></button><input type="range" id="wHue" min="-180" max="180" step="1" value="0"><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
+  <div id="wBar"><button id="wPal"></button><div id="wHue"><div id="wTrack"></div><i id="wKnob"></i></div><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
 <div id="pv">
   <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">
   <div id="pvCtl">

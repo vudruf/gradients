@@ -1003,6 +1003,7 @@ function wallFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,el=$('wall'),Wd=el.clientWi
   return {w:w,h:h,x:(Wd-w)/2,y:(H-h)/2};}
 function wallRender(quick){var cv=$('wCv'),ff=wallFit();cv.style.width=ff.w+'px';cv.style.height=ff.h+'px';cv.style.left=ff.x+'px';cv.style.top=ff.y+'px';
   WL.st=wallState();try{drawTo(cv,WL.st,ff.w,ff.h,quick?1:Math.min(dpr3()*vvScale(),3.5));}catch(e){}
+  wallBarPlace(ff);wallHueBar();
   clearTimeout(WL.quickT);if(quick)WL.quickT=setTimeout(function(){wallRender(false);},280);else wallPrepare();}
 function wallQuick(){if(WL.raf)return;WL.raf=requestAnimationFrame(function(){WL.raf=0;wallRender(true);});}
 function wallKey(){var r=wallSettings();return [r.page,r.i,r.a1,r.a2,r.hueOff,r.pal,store.fmt].join('|');}
@@ -1026,7 +1027,21 @@ function wallPrev(){var r=wallSettings();if(r.i>0)r.i--;else{var h=WL.hist.pop()
 function wallTap(x){if(x<$('wall').clientWidth/2)wallPrev();else wallNext();}
 function wallPad(on){var r=wallSettings(),p=$('wPad');$('wDot').style.left=((r.a2+1)/2*100)+'%';$('wDot').style.top=((1-r.a1)/2*100)+'%';
   clearTimeout(WL.padT);if(on)p.classList.add('on');else WL.padT=setTimeout(function(){p.classList.remove('on');},500);}
-function wallHueBar(){var stops=[];for(var h=60;h<=420;h+=30)stops.push(oklchToHex(0.62,0.13,h%360));$('wHue').style.background='linear-gradient(to right,'+stops.join(',')+')';$('wHue').value=wallSettings().hueOff;}
+/* The strip shows this picture's own main colour turned by every offset, so the colour under the knob
+   is the colour on screen (it used to be a fixed rainbow, unrelated to the picture). */
+function mainLab(st){var A=[0,0,0],W=0;st.pts.forEach(function(p){var L=hexToOklab(p.c),w=(p.r||0.4)*(p.r||0.4)*(p.a==null?1:p.a);A[0]+=w*L[0];A[1]+=w*L[1];A[2]+=w*L[2];W+=w;});
+  A=A.map(function(v){return v/(W||1);});
+  if(Math.hypot(A[1],A[2])<0.02){var best=null,bw=-1;st.pts.forEach(function(p){var L=hexToOklab(p.c),w=(p.r||0.4)*(p.r||0.4)*Math.hypot(L[1],L[2]);if(w>bw){bw=w;best=L;}});if(best)A=[A[0],best[1],best[2]];}
+  return A;}
+function stripHex(L,deg){var a=deg*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),x=L[1]*ca-L[2]*sa,y=L[1]*sa+L[2]*ca,C=Math.hypot(x,y),k=C<0.09?0.09/(C||1):1;
+  return labToHex([clamp(L[0],0.42,0.78),x*k,y*k]);}
+function wallHueBar(){if(!WL.st)return;var r=wallSettings(),L=mainLab(WL.st),stops=[];
+  for(var o=-180;o<=180;o+=20)stops.push(stripHex(L,o-r.hueOff));
+  $('wTrack').style.background='linear-gradient(to right,'+stops.join(',')+')';
+  $('wKnob').style.left=((r.hueOff+180)/360*100)+'%';$('wKnob').style.background=stripHex(L,0);}
+/* the strip and the knob move together with the picture, the bar stays on the picture itself */
+function wallBarPlace(ff){var el=$('wall'),H=el.clientHeight,Wd=el.clientWidth,b=$('wBar'),side=Math.max(ff.x,0)+14,gap=H-(ff.y+ff.h);
+  b.style.left=side+'px';b.style.right=(Math.max(Wd-ff.x-ff.w,0)+14)+'px';b.style.bottom=gap>2?(gap+12)+'px':'';}
 var WPALS=['own','analog','compl','triad'];
 function palGlyph(p){var a={own:[0],analog:[-34,0,34],compl:[0,180],triad:[0,120,240]}[p]||[0],dots='';
   a.forEach(function(d){var t=(d-90)*Math.PI/180;dots+='<circle cx="'+(12+7.5*Math.cos(t)).toFixed(2)+'" cy="'+(12+7.5*Math.sin(t)).toFixed(2)+'" r="2.6" fill="#fff"/>';});
@@ -1038,7 +1053,7 @@ function wallBoot(){
   store.fmt=wallFormat();var r=wallSettings();if(WPALS.indexOf(r.pal)<0)r.pal='own';save();wallPalUI();
   /* lock the zoom: none for the fingers, and the fill zoom when iOS gives a short window */
   FILL=fillScale();if(VPM&&FILL>1){var S=FILL.toFixed(4);VPM.setAttribute('content','width=device-width,initial-scale='+S+',minimum-scale='+S+',maximum-scale='+S+',user-scalable=no,viewport-fit=cover');}
-  wallHueBar();wallRender(true);
+  wallRender(true);
   var el=$('wall'),s=null;
   el.addEventListener('touchstart',function(e){if(e.target.closest('#wBar'))return;if(e.touches.length>1){s=null;return;}
     var t=e.touches[0],q=wallSettings();s={x:t.clientX,y:t.clientY,t:Date.now(),ax:null,a1:q.a1,a2:q.a2};},{passive:true});
@@ -1053,8 +1068,11 @@ function wallBoot(){
   window.addEventListener('mousemove',function(e){if(!m)return;var dx=e.clientX-m.x,dy=e.clientY-m.y;if(!m.ax){if(Math.hypot(dx,dy)<6)return;m.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';}
     var q=wallSettings(),K=wallK();q.a2=clamp(m.a2+dx*K,-1,1);q.a1=clamp(m.a1-dy*K,-1,1);wallPad(true);wallQuick();});
   window.addEventListener('mouseup',function(e){if(!m)return;var ax=m.ax,tap=!ax&&Date.now()-m.t<450;m=null;if(tap)wallTap(e.clientX);else if(ax){save();wallPad(false);wallRender(false);}});
-  $('wHue').addEventListener('input',function(){wallSettings().hueOff=parseFloat(this.value);wallQuick();});
-  $('wHue').addEventListener('change',function(){save();wallRender(false);});
+  var hb=$('wHue'),hd=false;function hueAt(x){var t=$('wTrack').getBoundingClientRect();wallSettings().hueOff=Math.round(clamp((x-t.left)/t.width,0,1)*360-180);wallQuick();}
+  hb.addEventListener('pointerdown',function(e){hd=true;try{hb.setPointerCapture(e.pointerId);}catch(_){}hueAt(e.clientX);e.preventDefault();});
+  hb.addEventListener('pointermove',function(e){if(hd)hueAt(e.clientX);});
+  function hueUp(){if(!hd)return;hd=false;save();clearTimeout(WL.quickT);WL.quickT=setTimeout(function(){wallRender(false);},80);}
+  hb.addEventListener('pointerup',hueUp);hb.addEventListener('pointercancel',hueUp);
   $('wSave').addEventListener('click',wallSave);
   $('wPal').addEventListener('click',function(){var q=wallSettings();q.pal=WPALS[(WPALS.indexOf(q.pal)+1)%WPALS.length];wallPalUI();save();wallRender(true);});
   window.addEventListener('resize',function(){fitViewport();setTimeout(function(){wallRender(false);},120);});
