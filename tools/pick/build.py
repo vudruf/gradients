@@ -11,7 +11,7 @@ engine="\n".join([
  between("/* ---------- auto: palette ---------- */","$('genAll')"),
  between("function glassClockSafe(","[['grefr'"),
 ])
-app=open('app.js').read()
+app=open('glass_sculpt.js').read()+'\n'+open('app.js').read()
 shell=open('shell.html').read()
 html=shell.replace('/*__ENGINE__*/',engine).replace('/*__APP__*/',app)
 open('index.html','w').write(html)

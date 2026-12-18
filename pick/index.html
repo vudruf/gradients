@@ -477,6 +477,102 @@ function glassLayout(preset,jitter){
   glassClockSafe(L);return L;
 }
 
+/* ===== Liquid-glass sculptures (replaces UI-shape glass in this app) =====
+   Height field h(q) per form → normal → refraction of the gradient, env highlights, edge darkening, iridescence.
+   Two layers: the front layer refracts the back layer, so ribbons/strands can cross over each other. */
+FINAL_FS=[
+'precision highp float;',
+'uniform sampler2D uBase;uniform vec2 uRes;uniform float uGrain,uVig,uSeed;',
+'uniform int uGN;uniform vec4 uGS[6];uniform float uGC[6];',
+'uniform float uGRefr,uGBevel,uGSpec,uGFrost,uGDisp,uGK;uniform vec2 uGLight;',
+'float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031+uSeed);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}',
+NOISE,
+'float ASP;vec2 C0;',
+'float fbm3(vec2 p){float s=0.0,a=0.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){s+=a*gnoise(p);p=m*p;a*=0.5;}return s;}',
+'float bandH(vec2 q,float ang,float c,float w,float fr,float ph,vec2 sd){',
+' vec2 dir=vec2(cos(ang),sin(ang)),nrm=vec2(-dir.y,dir.x);vec2 r=q-C0;',
+' float along=dot(r,dir),across=dot(r,nrm);',
+' float f=across+0.16*sin(along*fr+ph)+0.10*fbm3(q*0.9+sd)-c;',
+' float ww=w*(0.6+0.6*(0.5+0.5*sin(along*fr*0.7+ph*1.3)));',
+' float d=f/ww;if(abs(d)>=1.0)return 0.0;',
+' return sqrt(1.0-d*d)*(0.75+0.25*sin(along*fr*1.6+ph));}',
+'float fbm2(vec2 p){return 0.5*gnoise(p)+0.25*gnoise(mat2(1.6,1.2,-1.2,1.6)*p);}',
+'float foldH(vec2 q,vec2 sd,float sc,float am){',
+' vec2 p=(q-C0)*1.1/sc+sd;vec2 w=vec2(fbm2(p+vec2(1.7,9.2)),fbm2(p+vec2(8.3,2.8)));',
+' float n=fbm2(p+1.2*w);float th=mix(0.06,-0.16,am);float x=(n-th)/0.2;if(x<=0.0)return 0.0;',
+' float xm=min(x,1.0);return 1.8*sqrt(xm*(2.0-xm))*(0.7+0.6*clamp((n-th)/0.4,0.0,1.0));}',
+'float sfield(vec2 p){vec2 w=vec2(fbm2(p),fbm2(p+vec2(5.2,1.3)));return fbm2(p+1.2*w);}',
+'float strandsH(vec2 q,vec2 sd,float sc,float am,float c0,float st,int cnt){',
+' vec2 p=(q-C0)*1.4/sc+sd;float e=0.01;float n=sfield(p);',
+' float gl=max(length(vec2(sfield(p+vec2(e,0.0))-n,sfield(p+vec2(0.0,e))-n)/e),0.15);',
+' float wd=(0.010+0.016*am)*1.4/sc;float best=0.0;',
+' for(int i=0;i<4;i++){if(i>=cnt)break;float d=(n-(c0+st*float(i)))/(gl*wd);if(abs(d)<1.0)best=max(best,sqrt(1.0-d*d));}',
+' return best;}',
+'float waveE(vec2 q,float yb0,float amp,float fr,float ph,vec2 sd){',
+' float yb=yb0+amp*sin(q.x*fr+ph)+amp*0.6*sin(q.x*fr*1.7+ph*2.1)+0.04*fbm2(vec2(q.x*1.3,0.5)+sd);',
+' float t=(q.y-yb)/0.09;if(t<=0.0)return 0.0;t=min(t,1.0);return sqrt(t*(2.0-t));}',
+'float wavesH(vec2 q,vec2 sd,float sc,float am,float top,int cnt,float ph0){',
+' float h=0.0;for(int i=0;i<3;i++){if(i>=cnt)break;float fi=float(i);',
+'  h+=0.45*waveE(q,top+fi*0.13,0.07*sc,(3.2+1.1*fi)/sc,ph0+fi*1.9,sd+fi);}',
+' return h*(0.85+0.15*fbm2(q*1.5+sd));}',
+'float HA(vec2 q){vec2 sd=uGS[0].xy*37.0;float sc=uGS[0].z,am=uGS[0].w;',
+' if(uGN==1){float a=mix(0.9,2.2,uGS[0].x);',
+'  return max(bandH(q,a,0.0,(0.10+0.12*am)*sc,3.0/sc,sd.x,sd),bandH(q,a+0.15,-0.34*sc,(0.05+0.06*am)*sc,3.6/sc,sd.y,sd+3.1));}',
+' if(uGN==2)return foldH(q,sd,sc,am);',
+' if(uGN==3)return strandsH(q,sd,sc,am,-0.15,0.15,am<0.4?2:3);',
+' if(uGN==4)return wavesH(q,sd,sc,am,mix(0.28,0.5,1.0-am),3,sd.x);',
+' return 0.0;}',
+'float HB(vec2 q){vec2 sd=uGS[0].xy*37.0;float sc=uGS[0].z,am=uGS[0].w;',
+' if(uGN==1){float a=mix(0.9,2.2,uGS[0].x)+0.55;return bandH(q,a,0.2*sc,(0.07+0.08*am)*sc,2.6/sc,sd.y+1.0,sd+7.3);}',
+' if(uGN==2)return foldH(q,sd+vec2(4.7,2.2),sc*0.6,am*0.6);',
+' if(uGN==3)return strandsH(q,sd+vec2(3.1,7.4),sc*1.2,am,-0.08,0.16,am<0.5?1:2);',
+' if(uGN==4)return wavesH(q,sd+vec2(5.0,2.0),sc*1.1,am,mix(0.66,0.8,1.0-am),1,sd.y+2.0);',
+' return 0.0;}',
+'vec2 gradA(vec2 q){float e=0.0025;return vec2(HA(q+vec2(e,0.0))-HA(q-vec2(e,0.0)),HA(q+vec2(0.0,e))-HA(q-vec2(0.0,e)))/(2.0*e);}',
+'vec2 gradB(vec2 q){float e=0.0025;return vec2(HB(q+vec2(e,0.0))-HB(q-vec2(e,0.0)),HB(q+vec2(0.0,e))-HB(q-vec2(0.0,e)))/(2.0*e);}',
+'vec2 refrOff(vec2 G){vec2 o=-G*uGRefr*0.035;float L=length(o);if(L>0.07)o*=0.07/L;return vec2(o.x/ASP,-o.y);}',
+'vec3 optics(vec3 rc,float h,vec2 G){',
+' vec3 n=normalize(vec3(-G,1.0));float fres=pow(1.0-n.z,1.5);',
+' vec2 Ld=normalize(uGLight);vec3 L=normalize(vec3(Ld,0.8));',
+' float spec=pow(max(dot(n,L),0.0),40.0);',
+' float s=dot(n.xy,Ld);float strip=smoothstep(0.25,0.45,s)*smoothstep(0.85,0.6,s)+0.35*smoothstep(-0.35,-0.5,s)*smoothstep(-0.8,-0.6,s);',
+' vec3 env=vec3(0.93,0.96,1.0)*(0.9*strip+0.12);',
+' vec3 irid=0.5+0.5*cos(6.2831*(fres*1.7+vec3(0.0,0.33,0.67)+dot(n.xy,vec2(0.3,0.5))));',
+' vec3 c=rc*(1.0-uGK*0.35*min(h,1.0))*(1.0-0.35*fres);',
+' c+=env*fres*uGSpec*1.3+spec*uGSpec*1.2;',
+' c+=irid*fres*uGDisp*0.35;',
+' return c;}',
+'vec3 shadeA(vec2 uv){',
+' vec2 q=vec2(uv.x*ASP,1.0-uv.y);float h=HA(q);vec3 b0=texture2D(uBase,uv).rgb;',
+' float hs=HA(q-vec2(0.012,0.02));',
+' if(h<=0.0)return b0*(1.0-0.22*uGSpec*smoothstep(0.0,0.5,hs));',
+' vec2 G=gradA(q)*uGBevel;vec2 off=refrOff(G);',
+' vec3 rc=vec3(texture2D(uBase,uv+off*(1.0+0.3*uGDisp)).r,texture2D(uBase,uv+off).g,texture2D(uBase,uv+off*(1.0-0.3*uGDisp)).b);',
+' return mix(b0,optics(rc,h,G),smoothstep(0.0,0.15,h));}',
+'void main(){',
+' vec2 uv=gl_FragCoord.xy/uRes;ASP=uRes.x/uRes.y;C0=vec2(ASP*0.5,0.5);',
+' vec3 c;',
+' if(uGN>0){',
+'  vec2 q=vec2(uv.x*ASP,1.0-uv.y);float hb=HB(q);',
+'  if(hb>0.0){vec2 G=gradB(q)*uGBevel;vec3 front=optics(shadeA(uv+refrOff(G)),hb,G);',
+'   float a=smoothstep(0.0,0.15,hb);c=a<1.0?mix(shadeA(uv),front,a):front;}',
+'  else c=shadeA(uv);',
+' }else c=texture2D(uBase,uv).rgb;',
+' float v=length((uv-0.5)*2.0);c*=pow(max(1.0-uVig*smoothstep(0.35,1.45,v),0.0),0.4545);',
+' float gr=hash(gl_FragCoord.xy)-0.5;c+=gr*uGrain*0.16*(0.35+0.65*(1.0-abs(c-0.5)*1.2));',
+' c+=(hash(gl_FragCoord.xy+17.17)+hash(gl_FragCoord.xy+41.41)-1.0)/255.0;',
+' gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}'
+].join('\n');
+var GLASS_TYPES={ribbons:1,folds:2,strands:3,waves:4};
+glassUniforms=function(st,asp){
+  var G=st.glass||{},S=new Float32Array(24),C=new Float32Array(6);
+  var n=(G.on&&GLASS_TYPES[G.type])?GLASS_TYPES[G.type]:0;
+  S[0]=G.sx==null?0.3:G.sx;S[1]=G.sy==null?0.6:G.sy;S[2]=G.scale||1;S[3]=G.amount==null?0.5:G.amount;
+  var a=(G.light==null?225:G.light)*Math.PI/180;
+  return {n:n,S:S,C:C,refr:G.refr==null?0.5:G.refr,bevel:G.thick||0.06,spec:G.spec==null?0.6:G.spec,frost:0,
+    disp:G.disp==null?0.3:G.disp,k:G.absorb==null?0.4:G.absorb,lx:Math.cos(a),ly:Math.sin(a)};
+};
+
 /* ===================== ОТБОР: интерактивная эволюция ===================== */
 var store=null;
 function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('on');},2400);}
@@ -488,17 +584,17 @@ var CONT={
   hue:[0,360],contrast:[0.3,1],sat:[0.7,1.6],soft:[0.9,3.2],grain:[0,0.6],vig:[0,0.6],npts:[4,10],chaos:[0,1],
   warp:[0.15,1],iter:[1,3.99],oct:[2,8.99],scale:[0.4,2.5],dens:[0,0.8],bands:[0,1],
   depth:[0.1,1],focus:[0,1],relief:[-1,1],irreg:[0,1],sep:[0,1],
-  grefr:[0.2,1],gspec:[0.2,1],gfrost:[0,0.7]
+  grefr:[0.2,1],gspec:[0.2,1],gscale:[0.6,1.6],gamt:[0,1],gthick:[0.02,0.12],gdisp:[0,1],gabs:[0,1],glight:[190,260]
 };
 var CONT_LABEL={hue:'Оттенок',contrast:'Контраст палитры',sat:'Насыщенность',soft:'Резкость переходов',grain:'Зерно',vig:'Виньетка',
   npts:'Количество точек',chaos:'Хаос композиции',warp:'Искажение потоков',iter:'Вихри',oct:'Детализация',scale:'Масштаб потоков',
   dens:'Плотность прожилок',bands:'Полосы',depth:'Глубина среды',focus:'Фокус',relief:'Рельеф глубины',irreg:'Неоднородность среды',
-  sep:'Расслоение',grefr:'Преломление стекла',gspec:'Блик стекла',gfrost:'Матовость стекла'};
+  sep:'Расслоение',grefr:'Преломление стекла',gspec:'Блик стекла',gscale:'Масштаб стекла',gamt:'Количество стекла',gthick:'Толщина стекла',gdisp:'Радужность стекла',gabs:'Затемнение стекла',glight:'Направление света'};
 var CATS={harm:['mono','analog','compl','triad'],comp:['grid','wave','center','diag','top','bottom'],
-  flow:['off','on'],medium:['off','on'],glass:['off','pills','panels','lenses','mix']};
+  flow:['off','on'],medium:['off','on'],glass:['off','ribbons','folds','strands','waves']};
 var CAT_LABEL={harm:'Гармония',comp:'Композиция',flow:'Потоки',medium:'Среда',glass:'Стекло'};
 var OPT_LABEL={mono:'монохром',analog:'аналоговая',compl:'комплементарная',triad:'триада',grid:'сетка',wave:'волна',center:'центральный блик',
-  diag:'диагональ',top:'верхний свет',bottom:'нижний ореол',off:'нет',on:'есть',pills:'капсулы',panels:'панели',lenses:'линзы',mix:'микс'};
+  diag:'диагональ',top:'верхний свет',bottom:'нижний ореол',off:'нет',on:'есть',ribbons:'ленты',folds:'складки',strands:'нити',waves:'волны'};
 var PAGES=10,PER=9,EXPLORE=2;
 
 function initDist(){
@@ -506,12 +602,26 @@ function initDist(){
   Object.keys(CONT).forEach(function(k){D.mu[k]=0.5;D.sig[k]=0.3;});
   D.mu.hue=245/360;D.sig.hue=0.35;D.mu.relief=0.9;D.mu.focus=0.2;D.mu.depth=0.4;D.mu.grain=0.35;D.mu.vig=0.4;
   Object.keys(CATS).forEach(function(k){var n=CATS[k].length;D.p[k]=CATS[k].map(function(){return 1/n;});});
-  D.p.glass=[0.4,0.15,0.15,0.15,0.15];
+  D.p.glass=[0.3,0.175,0.175,0.175,0.175];
   return D;
 }
-function newStore(){return {v:1,fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+function newStore(){return {v:2,fmt:'pm',D:initDist(),series:1,page:1,pageItems:null,seriesLiked:[],history:[],favorites:[],learnLog:[]};}
+/* bring older saved models up to the current genome without losing what was learned */
+function migrate(s){
+  if(!s||!s.D)return s;var D=s.D;
+  Object.keys(CONT).forEach(function(k){if(D.mu[k]==null){D.mu[k]=0.5;D.sig[k]=0.3;}});
+  if(D.mu.glight===0.5&&(s.v||1)<2){D.mu.glight=0.5;}
+  Object.keys(CATS).forEach(function(k){if(!D.p[k]||D.p[k].length!==CATS[k].length){
+    D.p[k]=k==='glass'?[0.3,0.175,0.175,0.175,0.175]:CATS[k].map(function(){return 1/CATS[k].length;});}});
+  if((s.v||1)<2){
+    D.p.glass=[0.3,0.175,0.175,0.175,0.175];D.mu.glight=0.5;
+    var oldGlass=['pills','panels','lenses','mix'];
+    if(s.pageItems&&s.pageItems.some(function(it){return oldGlass.indexOf(it.g.k.glass)>=0;}))s.pageItems=null;
+    s.v=2;}
+  return s;
+}
 function save(){try{localStorage.setItem('gradpick.v1',JSON.stringify(store));}catch(e){toast('Память браузера заполнена — сделайте экспорт');}}
-function load(){try{var s=JSON.parse(localStorage.getItem('gradpick.v1')||'null');if(s&&s.D)return s;}catch(e){}return newStore();}
+function load(){try{var s=JSON.parse(localStorage.getItem('gradpick.v1')||'null');if(s&&s.D)return migrate(s);}catch(e){}return newStore();}
 
 function gauss(){var u=1-rnd(),v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function pickIdx(p){var r=rnd(),a=0;for(var i=0;i<p.length;i++){a+=p[i];if(r<=a)return i;}return p.length-1;}
@@ -536,12 +646,10 @@ function stateFromGenome(g){
     flow:{warp:g.k.flow==='on'?V(g,'warp'):0,iter:Math.floor(V(g,'iter')),oct:Math.floor(V(g,'oct')),scale:V(g,'scale'),
       dens:g.k.flow==='on'?V(g,'dens'):0,bands:V(g,'bands'),evo:rnd()*10,seed:rnd()},
     medium:{depth:g.k.medium==='on'?V(g,'depth'):0,focus:V(g,'focus'),relief:V(g,'relief'),irreg:V(g,'irreg'),sep:V(g,'sep'),vib:0.6,persp:0.4},
-    glass:{on:g.k.glass!=='off',preset:g.k.glass==='off'?'pills':g.k.glass,shapes:[],refr:V(g,'grefr'),thick:0.45,spec:V(g,'gspec'),
-      frost:V(g,'gfrost'),disp:0.35,light:225,merge:0.5}};
+    glass:{on:g.k.glass!=='off',type:g.k.glass,sx:rnd(),sy:rnd(),scale:V(g,'gscale'),amount:V(g,'gamt'),thick:V(g,'gthick'),
+      refr:V(g,'grefr'),spec:V(g,'gspec'),disp:V(g,'gdisp'),absorb:V(g,'gabs'),light:V(g,'glight')}};
   for(var i=0;i<n;i++)state.pts.push({x:0.5,y:0.5,r:0.3,c:'#7f7f7f',a:1,lp:false,lc:false});
   applyPalette(genPalette(n,state.auto,[]));placePositions();
-  if(state.glass.on)state.glass.shapes=tidyGlass(glassLayout(state.glass.preset,true),store.fmt);
-  state.glass.merge=0.2;
   var out=state;state={fmt:store.fmt,auto:{clock:true}};
   return out;
 }
@@ -569,7 +677,8 @@ function updateDist(D,liked){
   if(!n){Object.keys(CONT).forEach(function(k){D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
   var a=Math.min(0.7,0.25+0.05*n);
   Object.keys(CONT).forEach(function(k){
-    var xs=liked.map(function(g){return g.c[k];}),m,sd;
+    var xs=liked.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
+    if(!xs.length)return;var n=xs.length;
     if(k==='hue'){
       var cx=0,cy=0;xs.forEach(function(x){cx+=Math.cos(2*Math.PI*x);cy+=Math.sin(2*Math.PI*x);});cx/=n;cy/=n;
       var R=Math.min(0.9999,Math.hypot(cx,cy));sd=n>1?Math.sqrt(-2*Math.log(Math.max(R,1e-4)))/(2*Math.PI):D.sig[k]*0.7;
@@ -584,7 +693,7 @@ function updateDist(D,liked){
   });
   Object.keys(CATS).forEach(function(k){
     var opts=CATS[k],cnt=opts.map(function(){return 0.5;});
-    liked.forEach(function(g){cnt[opts.indexOf(g.k[k])]++;});
+    liked.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
     var tot=cnt.reduce(function(s,x){return s+x;},0);
     var p=D.p[k].map(function(q,i){return Math.max(0.03,(1-a)*q+a*cnt[i]/tot);});
     var sp=p.reduce(function(s,x){return s+x;},0);D.p[k]=p.map(function(x){return x/sp;});
@@ -732,7 +841,7 @@ $('menu').onclick=function(){
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
     '<p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
-    if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;if(it.st.glass.on)it.st.glass.shapes=(state.fmt=store.fmt,tidyGlass(glassLayout(it.st.glass.preset,true),store.fmt));});
+    if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
   $('mFav').onclick=showFavorites;$('mLearn').onclick=showLearned;$('mExport').onclick=doExport;
   $('mReset').onclick=function(){if(this.dataset.c){var keepFav=store.favorites,fmt0=store.fmt;store=newStore();store.favorites=keepFav;store.fmt=fmt0;store.brainT=Date.now();save();pushBrain();
@@ -770,7 +879,7 @@ function doExport(){
 
 /* --- sync with the artifact database (Claude reads it for the evolution analysis) --- */
 var db=null,dl=null;
-function brainDoc(){return {D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
+function brainDoc(){return {v:store.v||2,D:store.D,series:store.series,page:store.page,seriesLiked:store.seriesLiked,fmt:store.fmt,t:store.brainT||0};}
 function pushBrain(){if(!db)return;db.doc('state/brain').set(brainDoc()).catch(function(){});}
 function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t).set(rec).catch(function(){});}
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
@@ -785,7 +894,7 @@ function connectDb(){
       var r=snap.exists?snap.data():null;
       if(r&&r.D&&(r.t||0)>(store.brainT||0)){
         store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;
-        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;save();buildPage();
+        store.seriesLiked=(r.seriesLiked||[]).slice();store.brainT=r.t;store.pageItems=null;store.v=r.v||1;migrate(store);save();buildPage();
         toast('Обучение подтянуто из облака');
       }else if(!r)pushBrain();
     }).catch(function(){});
