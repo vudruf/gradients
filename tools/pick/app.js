@@ -935,7 +935,7 @@ function layoutRecipe(){
 }
 function buildRecipe(){
   var g=$('rGrid');g.innerHTML='';rTiles=[];
-  for(var i=0;i<PER;i++){(function(i){var cv=document.createElement('canvas');cv.onclick=function(){if(rStates[i])openPreview(rStates[i].st,-1);};g.appendChild(cv);rTiles.push(cv);})(i);}
+  for(var i=0;i<PER;i++){(function(i){var cv=document.createElement('canvas');cv.onclick=function(){openRecipeFull(i);};g.appendChild(cv);rTiles.push(cv);})(i);}
   layoutRecipe();syncRecipeUI();renderRecipe();
 }
 function renderRecipe(){if(rPending)return;rPending=true;requestAnimationFrame(function(){rPending=false;
@@ -954,6 +954,38 @@ $('rMore').onclick=function(){var r=recipeSettings();r.page=newSeed();r.seeds=r.
 /* double tap on a knob label returns it to the start position */
 [['rK1','a1'],['rK2','a2'],['rHue','hueOff']].forEach(function(x){var row=$(x[0]).parentNode;row.addEventListener('dblclick',function(){var r=recipeSettings();r[x[1]]=x[1]==='hueOff'?0:R_DEF[x[1]];syncRecipeUI();renderRecipe();save();});});
 $('rToPick').onclick=function(){showScreen('pick');};
+
+/* ===== full-screen recipe: the picture fills the screen, swipe to the next variant, the knobs stay on top =====
+   While a knob moves the picture is drawn at screen points (fast), then sharpened to device pixels. */
+var rf={i:0,st:null,pages:[]},rfTimer=0;
+function rfFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h};}
+function rfState(){var r=recipeSettings(),ord=parentOrder(r.page);return recipeState(r,r.seeds[rf.i],ord[rf.i%ord.length]).st;}
+function rfRender(quick){var cv=$('rfCv'),ff=rfFit();cv.style.width=ff.w+'px';cv.style.height=ff.h+'px';
+  rf.st=rfState();try{drawTo(cv,rf.st,ff.w,ff.h,quick?1:dpr3());}catch(e){}
+  $('rfIdx').textContent=(rf.i+1)+' / '+PER;clearTimeout(rfTimer);if(quick)rfTimer=setTimeout(function(){rfRender(false);},300);}
+function syncRF(){var r=recipeSettings();$('rfHue').value=r.hueOff;$('rfK1').value=r.a1;$('rfK2').value=r.a2;$('rfHue').style.background=$('rHue').style.background;
+  document.querySelectorAll('#rfPal button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.pal);});}
+function openRecipeFull(i){rf.i=i;rf.pages=[];syncRecipeUI();syncRF();$('rFull').classList.add('on');$('rFull').classList.add('ctl');rfRender(true);}
+/* past the last variant comes a fresh set; swiping back past the first returns to the previous set */
+function rfStep(d){var r=recipeSettings(),i=rf.i+d;
+  if(i>=PER){rf.pages.push({page:r.page,seeds:r.seeds.slice()});r.page=newSeed();r.seeds=r.seeds.map(newSeed);i=0;}
+  else if(i<0){if(rf.pages.length){var pg=rf.pages.pop();r.page=pg.page;r.seeds=pg.seeds;i=PER-1;}else i=0;}
+  rf.i=i;save();rfRender(true);}
+$('rfClose').onclick=function(){$('rFull').classList.remove('on');syncRecipeUI();renderRecipe();};
+$('rfSave').onclick=function(){if(!rf.st)return;openPreview(rf.st,-1);$('pvSave').onclick();};
+[['rfHue','hueOff'],['rfK1','a1'],['rfK2','a2']].forEach(function(x){var el=$(x[0]);
+  el.addEventListener('input',function(){recipeSettings()[x[1]]=parseFloat(el.value);rfRender(true);});
+  el.addEventListener('change',function(){save();});
+  el.parentNode.addEventListener('dblclick',function(){var r=recipeSettings();r[x[1]]=x[1]==='hueOff'?0:R_DEF[x[1]];syncRF();save();rfRender(true);});});
+document.querySelectorAll('#rfPal button').forEach(function(b){b.onclick=function(){recipeSettings().pal=b.getAttribute('data-h');syncRF();save();rfRender(true);};});
+(function(){var el=$('rFull'),x0=0,y0=0,t0=0,on=false;
+  el.addEventListener('touchstart',function(e){if(e.target.closest('#rfBottom')||e.target.closest('#rfTop'))return;on=true;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+  el.addEventListener('touchend',function(e){if(!on)return;on=false;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){rfStep(dx<0?1:-1);return;}
+    if(Math.abs(dx)<12&&Math.abs(dy)<12&&Date.now()-t0<450)el.classList.toggle('ctl');});
+  $('rfCv').addEventListener('click',function(){if(!('ontouchstart' in window))el.classList.toggle('ctl');});
+  document.addEventListener('keydown',function(e){if(!el.classList.contains('on'))return;if(e.key==='ArrowRight')rfStep(1);if(e.key==='ArrowLeft')rfStep(-1);if(e.key==='Escape')$('rfClose').onclick();});
+})();
 
 /* --- boot --- */
 var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
@@ -983,7 +1015,7 @@ else{
   var lastWH='',rt=0;
   function checkLayout(){var gw=$('gridWrap');if(!gw)return;fitViewport();
     var wh=[innerWidth,innerHeight,window.devicePixelRatio||1,gw.clientWidth,Math.round(gw.clientHeight/8)].join('x');
-    if(wh===lastWH)return;var first=!lastWH;lastWH=wh;if(!first){buildPage();if(store.screen==='recipe'){layoutRecipe();renderRecipe();}}}
+    if(wh===lastWH)return;var first=!lastWH;lastWH=wh;if(!first){buildPage();if(store.screen==='recipe'){layoutRecipe();renderRecipe();}if($('rFull').classList.contains('on'))rfRender(false);}}
   var soon=function(){clearTimeout(rt);rt=setTimeout(checkLayout,200);};
   window.addEventListener('resize',function(){fitViewport();soon();});
   if(window.visualViewport)visualViewport.addEventListener('resize',soon);
