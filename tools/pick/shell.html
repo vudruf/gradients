@@ -66,6 +66,19 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .favgrid{display:flex;flex-wrap:wrap;gap:8px}.fav{border-radius:8px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:rgba(30,30,32,.96);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;white-space:nowrap}
 #toast.on{opacity:1}
+#recipe{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;flex-direction:column;background:#000;z-index:5;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 12px) max(calc(env(safe-area-inset-bottom) + 10px),calc(var(--gapB,0px) + 10px)) calc(env(safe-area-inset-left) + 12px)}
+#recipe.on{display:flex}
+#rTop{display:flex;align-items:center;gap:10px;min-height:40px}#rTop b{font-size:17px}#rTop .muted{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rGridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 0}
+#rGrid{display:grid;gap:6px}#rGrid canvas{display:block;border-radius:10px;background:#111}
+#rCtl{display:flex;flex-direction:column;gap:9px;padding-top:4px}
+.rRow{display:flex;align-items:center;gap:10px}.rRow .lab{width:62px;font-size:13px;color:#9a9a9f;flex:none}.rRow .lab.r{text-align:right}
+.rRow input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:26px;border-radius:13px;background:rgba(255,255,255,.1);margin:0}
+.rRow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.seg{display:flex;flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;color:#999;font:500 14px -apple-system,system-ui,sans-serif;padding:7px 0;border-radius:9px}
+.seg button.on{background:rgba(255,255,255,.18);color:#fff}
+#rMore{padding:13px;border-radius:14px;border:0;background:#0a84ff;color:#fff;font:600 17px -apple-system,system-ui,sans-serif}
 #busy{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
 #busy.on{display:flex}
 </style>
@@ -76,6 +89,17 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
   <div id="probeBar" class="muted" style="display:none;padding:2px 4px 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
   <div id="gridWrap"><div id="grid"></div></div>
   <div id="sendRow"><div id="markSeg"><button data-mk="like">Лучшее</button><button data-mk="rej">Лишнее</button></div><button id="send">Отправить</button></div>
+</div>
+<div id="recipe">
+  <div id="rTop"><b>Рецепт</b><span class="muted" id="rNote">фон и текстура · без стекла</span><button class="btn" id="rToPick">Отбор</button></div>
+  <div id="rGridWrap"><div id="rGrid"></div></div>
+  <div id="rCtl">
+    <div class="rRow"><span class="lab">Оттенок</span><input type="range" id="rHue" min="0" max="360" step="1"></div>
+    <div class="rRow"><span class="lab"></span><div class="seg" id="rHarm"><button data-h="analog">Соседние</button><button data-h="compl">Контраст</button><button data-h="triad">Триада</button></div></div>
+    <div class="rRow"><span class="lab">Драма</span><input type="range" id="rK1" min="-1" max="1" step="0.01"><span class="lab r">Чисто</span></div>
+    <div class="rRow"><span class="lab">Цвет</span><input type="range" id="rK2" min="-1" max="1" step="0.01"><span class="lab r">Свет</span></div>
+    <button id="rMore">Ещё варианты</button>
+  </div>
 </div>
 <div id="pv">
   <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">

@@ -714,7 +714,8 @@ $('shClose').onclick=function(){$('sheet').classList.remove('on');};
 $('menu').onclick=function(){
   var fm=FORMATS.map(function(f){return '<button class="btn'+(f.id===store.fmt?' on':'')+'" data-fm="'+f.id+'">'+f.name+'</button>';}).join('');
   var mat=Math.round(glassMaturity(store.D)*100),open=bothOpen(store);
-  var fc='<div class="row wrapr"><span class="muted">Режим:</span>'+
+  var fc='<p><button class="btn" id="mRecipe" style="background:#0a84ff">Рецепт — готовые обои по выученному</button></p>'+
+    '<div class="row wrapr"><span class="muted">Режим:</span>'+
     '<button class="btn'+(store.focus==='bg'?' on':'')+'" data-fc="bg">Фон</button>'+
     '<button class="btn'+(store.focus==='glass'?' on':'')+'" data-fc="glass">Стекло</button>'+
     '<button class="btn'+(store.focus==='both'?' on':'')+'" data-fc="both"'+(open?'':' disabled')+'>Вместе'+(open?'':' 🔒')+'</button></div>'+
@@ -730,6 +731,7 @@ $('menu').onclick=function(){
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
+  var mr=document.getElementById('mRecipe');if(mr)mr.onclick=function(){$('sheet').classList.remove('on');showScreen('recipe');};
   document.querySelectorAll('[data-fc]').forEach(function(b){b.onclick=function(){if(store.focus===b.dataset.fc||b.disabled)return;
     store.focus=b.dataset.fc;store.pageItems=null;save();$('sheet').classList.remove('on');buildPage();
     toast({tex:'Режим «Текстура»: фрагменты 1:1, меняется только фактура',bg:'Режим «Фон»: стекла нет, учится фон',glass:'Режим «Стекло»: фон общий, меняется только стекло',both:'Режим «Вместе»: стекло и фон вместе'}[store.focus]);};});
@@ -872,6 +874,65 @@ function checkUpdate(){
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate();});
 
+
+/* ===== Рецепт: the fixed result of the background and texture stages, driven by a few accord knobs =====
+   Derived from series 20–30 (530 backgrounds, 161 liked) and texture series 31–53. Each knob moves several
+   parameters together along a direction your liked pictures actually vary in, so the balance rules hold:
+   sharp fields go with low contrast and no vignette; a big light spot goes with muted colour and fewer colours. */
+var RECIPE={"name": "рецепт-1", "from": "series 20-30 background (530 pictures, 161 liked) + texture series 31-53", "center": {"contrast": 0.705, "sat": 1.331, "soft": 2.765, "vig": 0.17, "npts": 7.303, "chaos": 0.642, "lspotS": 1.354}, "lspotY": 0.49, "hue": 255.8, "k1": {"name": "Драма ↔ Чисто", "delta": {"contrast": -0.202, "sat": 0.079, "soft": 0.587, "vig": -0.191, "npts": 0.861, "chaos": 0.348, "lspotS": 0.245}, "default": 0.5}, "k2": {"name": "Цвет ↔ Свет", "delta": {"contrast": 0.044, "sat": -0.209, "soft": 0.167, "vig": -0.059, "npts": -1.964, "chaos": -0.036, "lspotS": 0.188}, "default": -0.04}, "warmShift": {"sat": 0.121, "soft": 0.243, "vig": -0.08, "chaos": 0.118}, "harm": {"compl": 0.311, "analog": 0.349, "triad": 0.29, "mono": 0.172}, "comp": {"center": 0.246, "wave": 0.312, "grid": 0.327, "bottom": 0.333, "top": 0.25, "diag": 0.293}, "texture": {"grain": 0.04, "gsize": 1, "gchroma": 0, "mott": 0}, "fixed": {"flow": "off", "medium": "off", "glass": "off"}};
+var R_JIT={contrast:0.17,sat:0.24,soft:0.48,chaos:0.28,lspotS:0.31};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+function withSeed(seed,fn){var o=Math.random;Math.random=mulberry(seed);try{return fn();}finally{Math.random=o;}}
+function recipeSettings(){var r=store.recipe;if(!r||!r.seeds){r=store.recipe={hue:RECIPE.hue,harm:'analog',a1:RECIPE.k1.default,a2:RECIPE.k2.default,seeds:[]};}
+  if(r.seeds.length!==PER){r.seeds=[];for(var i=0;i<PER;i++)r.seeds.push(Math.floor(Math.random()*1e9));}return r;}
+function pickWeighted(obj){var ks=Object.keys(obj),w=ks.map(function(k){return obj[k]*obj[k];}),s=w.reduce(function(a,b){return a+b;},0),x=Math.random()*s;
+  for(var i=0;i<ks.length;i++){x-=w[i];if(x<=0)return ks[i];}return ks[0];}
+function recipeState(r,seed){
+  return withSeed(seed,function(){
+    var c=RECIPE.center,d1=RECIPE.k1.delta,d2=RECIPE.k2.delta,real={};
+    Object.keys(c).forEach(function(k){real[k]=c[k]+r.a1*d1[k]+r.a2*d2[k];});
+    /* warm and violet hues were liked a little sharper and juicier, with less vignette */
+    var hd=Math.abs(((r.hue-235)%360+540)%360-180),wf=clamp((hd-45)/60,0,1);
+    Object.keys(RECIPE.warmShift).forEach(function(k){real[k]+=wf*RECIPE.warmShift[k];});
+    Object.keys(R_JIT).forEach(function(k){real[k]+=(Math.random()-0.5)*0.25*R_JIT[k];});
+    real.lspotY=RECIPE.lspotY;
+    var g={c:{},k:{},f:'recipe'};
+    Object.keys(CONT).forEach(function(k){g.c[k]=store.D.mu[k];});
+    Object.keys(real).forEach(function(k){var q=CONT[k];g.c[k]=r3(clamp((real[k]-q[0])/(q[1]-q[0]),0,1));});
+    g.c.hue=((r.hue+(Math.random()-0.5)*14)/360%1+1)%1;
+    Object.keys(CATS).forEach(function(k){g.k[k]=CATS[k][0];});
+    g.k.harm=r.harm;g.k.comp=pickWeighted(RECIPE.comp);g.k.flow='off';g.k.medium='off';g.k.glass='off';
+    Object.keys(TEX_FINAL).forEach(function(k){g.c[k]=TEX_FINAL[k];});
+    var st=stateFromGenome(g);st.fmt=store.fmt;return {g:g,st:st};
+  });
+}
+var rTiles=[],rStates=[],rTW=60,rTH=130,rPending=false;
+function layoutRecipe(){
+  var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('rGridWrap'),cs=getComputedStyle(wrap),gap=6;
+  var W=wrap.clientWidth,H=wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);if(3*h+2*gap>H){h=Math.floor((H-2*gap)/3);w=Math.floor(h*ar);}
+  rTW=Math.max(30,w);rTH=Math.max(60,h);$('rGrid').style.gridTemplateColumns='repeat(3,'+rTW+'px)';
+  rTiles.forEach(function(cv){cv.style.width=rTW+'px';cv.style.height=rTH+'px';});
+}
+function buildRecipe(){
+  var g=$('rGrid');g.innerHTML='';rTiles=[];
+  for(var i=0;i<PER;i++){(function(i){var cv=document.createElement('canvas');cv.onclick=function(){if(rStates[i])openPreview(rStates[i].st,-1);};g.appendChild(cv);rTiles.push(cv);})(i);}
+  layoutRecipe();syncRecipeUI();renderRecipe();
+}
+function renderRecipe(){if(rPending)return;rPending=true;requestAnimationFrame(function(){rPending=false;
+  var r=recipeSettings();rStates=r.seeds.map(function(sd){return recipeState(r,sd);});
+  rStates.forEach(function(x,i){try{drawTo(rTiles[i],x.st,rTW,rTH);}catch(e){}});});}
+function syncRecipeUI(){var r=recipeSettings();$('rHue').value=Math.round(r.hue);$('rK1').value=r.a1;$('rK2').value=r.a2;
+  document.querySelectorAll('#rHarm button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.harm);});
+  var stops=[];for(var h=0;h<=360;h+=30)stops.push(oklchToHex(0.62,0.13,h));$('rHue').style.background='linear-gradient(to right,'+stops.join(',')+')';}
+function showScreen(sc){store.screen=sc;save();$('recipe').classList.toggle('on',sc==='recipe');if(sc==='recipe'){if(!rTiles.length)buildRecipe();else{layoutRecipe();renderRecipe();}}}
+['rHue','rK1','rK2'].forEach(function(id){$(id).addEventListener('input',function(){var r=recipeSettings(),v=parseFloat(this.value);
+  if(id==='rHue')r.hue=v;else if(id==='rK1')r.a1=v;else r.a2=v;renderRecipe();});
+  $(id).addEventListener('change',function(){save();});});
+document.querySelectorAll('#rHarm button').forEach(function(b){b.onclick=function(){recipeSettings().harm=b.getAttribute('data-h');syncRecipeUI();renderRecipe();save();};});
+$('rMore').onclick=function(){var r=recipeSettings();r.seeds=r.seeds.map(function(){return Math.floor(Math.random()*1e9);});save();renderRecipe();};
+$('rToPick').onclick=function(){showScreen('pick');};
+
 /* --- boot --- */
 var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
 /* what iOS reports about the window: one screenshot of the menu tells which number is off */
@@ -900,7 +961,7 @@ else{
   var lastWH='',rt=0;
   function checkLayout(){var gw=$('gridWrap');if(!gw)return;fitViewport();
     var wh=[innerWidth,innerHeight,window.devicePixelRatio||1,gw.clientWidth,Math.round(gw.clientHeight/8)].join('x');
-    if(wh===lastWH)return;var first=!lastWH;lastWH=wh;if(!first)buildPage();}
+    if(wh===lastWH)return;var first=!lastWH;lastWH=wh;if(!first){buildPage();if(store.screen==='recipe'){layoutRecipe();renderRecipe();}}}
   var soon=function(){clearTimeout(rt);rt=setTimeout(checkLayout,200);};
   window.addEventListener('resize',function(){fitViewport();soon();});
   if(window.visualViewport)visualViewport.addEventListener('resize',soon);
@@ -908,6 +969,7 @@ else{
   window.addEventListener('pageshow',soon);
   setInterval(function(){if(!document.hidden&&!$('pv').classList.contains('on'))checkLayout();},1000);
   buildPage();checkLayout();
+  if(store.screen===undefined)store.screen='recipe';showScreen(store.screen);
   connectDb();
   $('ver').textContent='v '+verLabel(APP_VERSION);toast('Версия '+verLabel(APP_VERSION));
   checkUpdate();
