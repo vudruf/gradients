@@ -636,6 +636,6 @@ else{
     var wh=$('gridWrap').clientWidth+'x'+Math.round($('gridWrap').clientHeight/30);if(wh===lastWH)return;lastWH=wh;buildPage();},250);});
   buildPage();
   connectDb();
-  toast('Версия '+verLabel(APP_VERSION));
+  $('ver').textContent='v '+verLabel(APP_VERSION);toast('Версия '+verLabel(APP_VERSION));
   checkUpdate();
 }
