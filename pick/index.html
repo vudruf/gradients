@@ -16,10 +16,10 @@
 :root{--line:rgba(255,255,255,.1);--muted:#9a9aa2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
+#app{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
 #top{display:flex;align-items:center;gap:8px;min-height:40px}
 #hdr{flex:1;font-weight:600;font-size:15px}
-#gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0}
+#gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
 #grid{display:grid;gap:6px;justify-content:center}
 .tile{position:relative;border-radius:10px;overflow:hidden;background:#111;touch-action:manipulation;-webkit-touch-callout:none}
 .tile canvas{display:block;width:100%;height:100%}
@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .btn.danger{background:rgba(255,69,58,.22);color:#ff6b61}
 .row{display:flex;align-items:center;gap:8px;margin:8px 0}.wrapr{flex-wrap:wrap}
 .muted{color:var(--muted);font-size:13px}
-#pv,#sheet{position:fixed;inset:0;display:none;z-index:10}
+#pv,#sheet{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;z-index:10}
 #pv{background:#000;align-items:center;justify-content:center}
 #pv.on{display:flex}
 #pv canvas,#pv img{display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
@@ -56,7 +56,7 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .favgrid{display:flex;flex-wrap:wrap;gap:8px}.fav{border-radius:8px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:rgba(30,30,32,.96);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;white-space:nowrap}
 #toast.on{opacity:1}
-#busy{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
+#busy{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
 #busy.on{display:flex}
 </style>
 </head>
@@ -961,7 +961,7 @@ try{R=makeRenderer(glc,{preserveDrawingBuffer:true});}catch(e){console.error(e);
 var tileW=100,tileH=200;
 function layoutGrid(){
   var f=FORMATS.filter(function(x){return x.id===store.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
-  var wrap=$('gridWrap'),gap=6,W=wrap.clientWidth,H=wrap.clientHeight;
+  var wrap=$('gridWrap'),cs=getComputedStyle(wrap),gap=6,W=wrap.clientWidth,H=wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);
   if(3*h+2*gap>H){h=Math.floor((H-2*gap)/3);w=Math.floor(h*ar);}
   tileW=Math.max(40,w);tileH=Math.max(60,h);
@@ -969,8 +969,8 @@ function layoutGrid(){
   document.querySelectorAll('.tile').forEach(function(t){t.style.width=tileW+'px';t.style.height=tileH+'px';});
 }
 var renderQueue=[],renderBusy=false;
-function drawTo(cv,st,w,h){
-  var dpr=Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+function drawTo(cv,st,w,h,dprOver){
+  var dpr=dprOver||Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   R.draw(st,pw,ph);cv.width=pw;cv.height=ph;cv.getContext('2d').drawImage(glc,0,0);
 }
 function pump(){
@@ -1064,9 +1064,9 @@ var pvState=null,pvIdx=-1,pvFile=null;
 function openPreview(st,idx){
   pvState=st;pvIdx=idx;pvFile=null;
   var f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
-  var W=window.innerWidth,H=window.innerHeight,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
+  var W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
   var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';$('pvImg').style.display='none';cv.style.display='';
-  drawTo(cv,st,w,h);
+  drawTo(cv,st,w,h,Math.min(window.devicePixelRatio||1,3));
   $('pvLike').style.display=idx>=0?'':'none';
   if(idx>=0)$('pvLike').textContent=store.pageItems[idx].like?'✓ Нравится':'Нравится';
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
@@ -1114,7 +1114,7 @@ $('menu').onclick=function(){
       '<div class="row"><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" value="'+(ghToken()?'••••••••':'')+'">'+
       '<button class="btn" id="ghSave">Сохранить</button></div><div class="muted" id="ghSt">'+(ghToken()?(store.ghStatus||'ключ задан'):'ключ не задан')+'</div></div>')+
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
-    '<p class="muted">Версия <b>'+verLabel(APP_VERSION)+'</b></p><p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
+    '<p class="muted">Версия <b>'+verLabel(APP_VERSION)+'</b> · '+(VIEW.sa?'с иконки':'в браузере')+' · окно '+VIEW.w+'×'+VIEW.ih+(VIEW.h!==VIEW.ih?' → '+VIEW.h:'')+'</p><p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
@@ -1168,7 +1168,7 @@ function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
 function setSync(t){$('sync').textContent=t;}
 function connectDb(){
-  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':'локально');ghPull();return;}
+  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':(VIEW.sa?'без ключа':'Safari · без ключа'));ghPull();return;}
   window.claude.use('downloads').then(function(d){dl=d;}).catch(function(){});
   window.claude.use('db').then(function(d){
     if(!d){setSync('локально');return;}
@@ -1237,7 +1237,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.18-1606';
+var APP_VERSION='2026.12.18-1614';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1253,10 +1253,19 @@ function checkUpdate(){
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate();});
 
 /* --- boot --- */
+var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
+function fitViewport(){
+  var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+  var sh=iw<=ih?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+  /* iOS home-screen apps can get a viewport shorter than the screen by about the status-bar height: fill the real screen */
+  var h=(sa&&sh>ih&&sh-ih<=140)?sh:ih;
+  VIEW={w:iw,h:h,ih:ih,sa:sa};document.documentElement.style.setProperty('--appH',h+'px');
+}
+fitViewport();
 store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
 else{
-  var lastWH='',rt=0;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){
+  var lastWH='',rt=0;window.addEventListener('resize',function(){fitViewport();clearTimeout(rt);rt=setTimeout(function(){fitViewport();
     var wh=$('gridWrap').clientWidth+'x'+Math.round($('gridWrap').clientHeight/30);if(wh===lastWH)return;lastWH=wh;buildPage();},250);});
   buildPage();
   connectDb();

@@ -337,7 +337,7 @@ try{R=makeRenderer(glc,{preserveDrawingBuffer:true});}catch(e){console.error(e);
 var tileW=100,tileH=200;
 function layoutGrid(){
   var f=FORMATS.filter(function(x){return x.id===store.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
-  var wrap=$('gridWrap'),gap=6,W=wrap.clientWidth,H=wrap.clientHeight;
+  var wrap=$('gridWrap'),cs=getComputedStyle(wrap),gap=6,W=wrap.clientWidth,H=wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);
   if(3*h+2*gap>H){h=Math.floor((H-2*gap)/3);w=Math.floor(h*ar);}
   tileW=Math.max(40,w);tileH=Math.max(60,h);
@@ -345,8 +345,8 @@ function layoutGrid(){
   document.querySelectorAll('.tile').forEach(function(t){t.style.width=tileW+'px';t.style.height=tileH+'px';});
 }
 var renderQueue=[],renderBusy=false;
-function drawTo(cv,st,w,h){
-  var dpr=Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+function drawTo(cv,st,w,h,dprOver){
+  var dpr=dprOver||Math.min(window.devicePixelRatio||1,2),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   R.draw(st,pw,ph);cv.width=pw;cv.height=ph;cv.getContext('2d').drawImage(glc,0,0);
 }
 function pump(){
@@ -440,9 +440,9 @@ var pvState=null,pvIdx=-1,pvFile=null;
 function openPreview(st,idx){
   pvState=st;pvIdx=idx;pvFile=null;
   var f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0],ar=f.w/f.h;
-  var W=window.innerWidth,H=window.innerHeight,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
+  var W=VIEW.w,H=VIEW.h,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}
   var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';$('pvImg').style.display='none';cv.style.display='';
-  drawTo(cv,st,w,h);
+  drawTo(cv,st,w,h,Math.min(window.devicePixelRatio||1,3));
   $('pvLike').style.display=idx>=0?'':'none';
   if(idx>=0)$('pvLike').textContent=store.pageItems[idx].like?'✓ Нравится':'Нравится';
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
@@ -490,7 +490,7 @@ $('menu').onclick=function(){
       '<div class="row"><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" value="'+(ghToken()?'••••••••':'')+'">'+
       '<button class="btn" id="ghSave">Сохранить</button></div><div class="muted" id="ghSt">'+(ghToken()?(store.ghStatus||'ключ задан'):'ключ не задан')+'</div></div>')+
     '<div class="row wrapr"><button class="btn danger" id="mReset">Сбросить обучение</button></div>'+
-    '<p class="muted">Версия <b>'+verLabel(APP_VERSION)+'</b></p><p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
+    '<p class="muted">Версия <b>'+verLabel(APP_VERSION)+'</b> · '+(VIEW.sa?'с иконки':'в браузере')+' · окно '+VIEW.w+'×'+VIEW.ih+(VIEW.h!==VIEW.ih?' → '+VIEW.h:'')+'</p><p class="muted">Тап по картинке — отметить. Долгое нажатие — открыть крупно и сохранить. После '+PAGES+' страниц настройки обновляются по отмеченным вариантам. Серий пройдено: '+(store.series-1)+'.</p>');
   document.querySelectorAll('[data-fm]').forEach(function(b){b.onclick=function(){store.fmt=b.dataset.fm;
     if(store.pageItems)store.pageItems.forEach(function(it){it.st.fmt=store.fmt;});
     save();$('sheet').classList.remove('on');buildPage();};});
@@ -544,7 +544,7 @@ function pushPage(rec){if(!db)return;db.doc('pages/s'+rec.s+'-p'+rec.p+'-'+rec.t
 function pushSeries(rec){if(!db)return;db.doc('series/s'+rec.series).set(rec).catch(function(){});}
 function setSync(t){$('sync').textContent=t;}
 function connectDb(){
-  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':'локально');ghPull();return;}
+  if(!(window.claude&&typeof window.claude.use==='function')){setSync(ghToken()?'GitHub…':(VIEW.sa?'без ключа':'Safari · без ключа'));ghPull();return;}
   window.claude.use('downloads').then(function(d){dl=d;}).catch(function(){});
   window.claude.use('db').then(function(d){
     if(!d){setSync('локально');return;}
@@ -629,10 +629,19 @@ function checkUpdate(){
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate();});
 
 /* --- boot --- */
+var VIEW={w:window.innerWidth,h:window.innerHeight,ih:window.innerHeight,sa:false};
+function fitViewport(){
+  var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+  var sh=iw<=ih?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+  /* iOS home-screen apps can get a viewport shorter than the screen by about the status-bar height: fill the real screen */
+  var h=(sa&&sh>ih&&sh-ih<=140)?sh:ih;
+  VIEW={w:iw,h:h,ih:ih,sa:sa};document.documentElement.style.setProperty('--appH',h+'px');
+}
+fitViewport();
 store=load();save();
 if(!R){document.body.innerHTML='<p style="padding:40px;text-align:center">WebGL недоступен в этом браузере.</p>';}
 else{
-  var lastWH='',rt=0;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){
+  var lastWH='',rt=0;window.addEventListener('resize',function(){fitViewport();clearTimeout(rt);rt=setTimeout(function(){fitViewport();
     var wh=$('gridWrap').clientWidth+'x'+Math.round($('gridWrap').clientHeight/30);if(wh===lastWH)return;lastWH=wh;buildPage();},250);});
   buildPage();
   connectDb();

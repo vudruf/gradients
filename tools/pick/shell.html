@@ -16,10 +16,10 @@
 :root{--line:rgba(255,255,255,.1);--muted:#9a9aa2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
+#app{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px)}
 #top{display:flex;align-items:center;gap:8px;min-height:40px}
 #hdr{flex:1;font-weight:600;font-size:15px}
-#gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px 0}
+#gridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
 #grid{display:grid;gap:6px;justify-content:center}
 .tile{position:relative;border-radius:10px;overflow:hidden;background:#111;touch-action:manipulation;-webkit-touch-callout:none}
 .tile canvas{display:block;width:100%;height:100%}
@@ -34,7 +34,7 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .btn.danger{background:rgba(255,69,58,.22);color:#ff6b61}
 .row{display:flex;align-items:center;gap:8px;margin:8px 0}.wrapr{flex-wrap:wrap}
 .muted{color:var(--muted);font-size:13px}
-#pv,#sheet{position:fixed;inset:0;display:none;z-index:10}
+#pv,#sheet{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;z-index:10}
 #pv{background:#000;align-items:center;justify-content:center}
 #pv.on{display:flex}
 #pv canvas,#pv img{display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
@@ -56,7 +56,7 @@ html,body{margin:0;height:100%;background:#000;color:#f2f2f4;font:15px/1.35 -app
 .favgrid{display:flex;flex-wrap:wrap;gap:8px}.fav{border-radius:8px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:rgba(30,30,32,.96);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;white-space:nowrap}
 #toast.on{opacity:1}
-#busy{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
+#busy{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
 #busy.on{display:flex}
 </style>
 </head>

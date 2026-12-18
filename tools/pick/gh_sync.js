@@ -38,7 +38,8 @@ function ghFlush(force){
 function ghPull(){
   if(inArtifact()||!ghToken())return;
   ghGet('pick/brain.json').then(function(r){
-    if(r&&r.D&&(r.t||0)>(store.brainT||0)){
+    var ahead=r&&((r.series||0)*100+(r.page||0))>((store.series||0)*100+(store.page||0));
+    if(r&&r.D&&(ahead||(r.t||0)>(store.brainT||0))){
       store.D=JSON.parse(JSON.stringify(r.D));store.series=r.series;store.page=r.page;store.seriesLiked=(r.seriesLiked||[]).slice();
       store.brainT=r.t;store.pageItems=null;store.v=r.v||1;store.unlock=!!r.unlock;
       store.frozen=r.frozen||{};store.probeLog=r.probeLog||{};store.probeStatus=r.probeStatus||{};store.invisible=r.invisible||{};
