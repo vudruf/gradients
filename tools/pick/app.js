@@ -682,9 +682,9 @@ function openPreview(st,idx){
   $('pvLike').style.display=idx>=0?'':'none';
   if(idx>=0)pvLikeLabel();
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
-  $('pv').classList.add('on');$('pv').classList.add('ctl');
+  $('pv').classList.add('on');$('pv').classList.add('ctl');allowPinch(true);
 }
-$('pvClose').onclick=function(){$('pv').classList.remove('on');};
+$('pvClose').onclick=function(){$('pv').classList.remove('on');if(!$('rFull').classList.contains('on'))allowPinch(false);};
 ['pvCanvas','pvImg'].forEach(function(id){$(id).addEventListener('click',function(){$('pv').classList.toggle('ctl');});});
 function pvLikeLabel(){var it=store.pageItems[pvIdx];$('pvLike').textContent=markMode()==='rej'?(it.rej?'✕ Лишнее':'Лишнее'):(it.like?'✓ Нравится':'Нравится');}
 $('pvLike').onclick=function(){if(pvIdx<0)return;toggleMark(pvIdx);pvLikeLabel();};
@@ -965,13 +965,13 @@ function rfRender(quick){var cv=$('rfCv'),ff=rfFit();cv.style.width=ff.w+'px';cv
   $('rfIdx').textContent=(rf.i+1)+' / '+PER;clearTimeout(rfTimer);if(quick)rfTimer=setTimeout(function(){rfRender(false);},300);}
 function syncRF(){var r=recipeSettings();$('rfHue').value=r.hueOff;$('rfK1').value=r.a1;$('rfK2').value=r.a2;$('rfHue').style.background=$('rHue').style.background;
   document.querySelectorAll('#rfPal button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-h')===r.pal);});}
-function openRecipeFull(i){rf.i=i;rf.pages=[];syncRecipeUI();syncRF();$('rFull').classList.add('on');$('rFull').classList.add('ctl');rfRender(true);}
+function openRecipeFull(i){rf.i=i;rf.pages=[];syncRecipeUI();syncRF();$('rFull').classList.add('on');$('rFull').classList.add('ctl');allowPinch(true);rfRender(true);}
 /* past the last variant comes a fresh set; swiping back past the first returns to the previous set */
 function rfStep(d){var r=recipeSettings(),i=rf.i+d;
   if(i>=PER){rf.pages.push({page:r.page,seeds:r.seeds.slice()});r.page=newSeed();r.seeds=r.seeds.map(newSeed);i=0;}
   else if(i<0){if(rf.pages.length){var pg=rf.pages.pop();r.page=pg.page;r.seeds=pg.seeds;i=PER-1;}else i=0;}
   rf.i=i;save();rfRender(true);}
-$('rfClose').onclick=function(){$('rFull').classList.remove('on');syncRecipeUI();renderRecipe();};
+$('rfClose').onclick=function(){$('rFull').classList.remove('on');allowPinch(false);syncRecipeUI();renderRecipe();};
 $('rfSave').onclick=function(){if(!rf.st)return;openPreview(rf.st,-1);$('pvSave').onclick();};
 [['rfHue','hueOff'],['rfK1','a1'],['rfK2','a2']].forEach(function(x){var el=$(x[0]);
   el.addEventListener('input',function(){recipeSettings()[x[1]]=parseFloat(el.value);rfRender(true);});
@@ -979,8 +979,9 @@ $('rfSave').onclick=function(){if(!rf.st)return;openPreview(rf.st,-1);$('pvSave'
   el.parentNode.addEventListener('dblclick',function(){var r=recipeSettings();r[x[1]]=x[1]==='hueOff'?0:R_DEF[x[1]];syncRF();save();rfRender(true);});});
 document.querySelectorAll('#rfPal button').forEach(function(b){b.onclick=function(){recipeSettings().pal=b.getAttribute('data-h');syncRF();save();rfRender(true);};});
 (function(){var el=$('rFull'),x0=0,y0=0,t0=0,on=false;
-  el.addEventListener('touchstart',function(e){if(e.target.closest('#rfBottom')||e.target.closest('#rfTop'))return;on=true;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
-  el.addEventListener('touchend',function(e){if(!on)return;on=false;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+  el.addEventListener('touchstart',function(e){if(e.target.closest('#rfBottom')||e.target.closest('#rfTop'))return;if(e.touches.length>1||zoomed()){on=false;return;}on=true;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+  el.addEventListener('touchmove',function(e){if(e.touches.length>1)on=false;},{passive:true});
+  el.addEventListener('touchend',function(e){if(!on||zoomed())return;on=false;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
     if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){rfStep(dx<0?1:-1);return;}
     if(Math.abs(dx)<12&&Math.abs(dy)<12&&Date.now()-t0<450)el.classList.toggle('ctl');});
   $('rfCv').addEventListener('click',function(){if(!('ontouchstart' in window))el.classList.toggle('ctl');});
@@ -1011,6 +1012,15 @@ function unstickViewport(why){
   var b=document.body;b.style.display='none';void b.offsetHeight;b.style.display='';
   setTimeout(function(){fitViewport();if(typeof checkLayout==='function')checkLayout();},150);
 }
+/* trial: pinch-zoom in the full-screen views. Changing the viewport settings on the fly may also make iOS
+   measure the window again (the black band). Closing restores the normal fixed scale. */
+var VPM=document.querySelector('meta[name=viewport]'),VP0=VPM?VPM.getAttribute('content'):'';
+function allowPinch(on){if(!VPM)return;
+  if(on){VPM.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=6,viewport-fit=cover');}
+  else{VPM.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover');setTimeout(function(){VPM.setAttribute('content',VP0);},60);}
+  ['rfCv','pvCanvas','pvImg'].forEach(function(id){var e=$(id);if(e)e.style.touchAction=on?'pinch-zoom':'';});
+  setTimeout(function(){fitViewport();},250);}
+function zoomed(){return !!(window.visualViewport&&visualViewport.scale>1.02);}
 function fitViewport(){
   var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
   var port=iw<=ih,sw=port?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
