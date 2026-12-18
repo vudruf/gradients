@@ -312,11 +312,12 @@ function applyProbes(){
   var out=[];
   Object.keys(store.probeLog).forEach(function(k){
     if(!geneInMode(k))return;   /* each stage settles only its own probes */
-    var log=store.probeLog[k],picks=log.filter(function(e){return e.u!=null;}).map(function(e){return e.u;}),none=log.length-picks.length;
+    var log=store.probeLog[k],pe=log.filter(function(e){return e.u!=null;}),picks=pe.map(function(e){return e.u;}),none=log.length-picks.length;
+    var within=pe.reduce(function(s,e){return s+(e.s||0);},0)/Math.max(1,pe.length);
     if(store.frozen[k]||store.probeStatus[k]==='important'&&log.length<4)return;
     if(picks.length>=2){
       var m=picks.reduce(function(a,b){return a+b;},0)/picks.length,sd=Math.sqrt(picks.reduce(function(a,b){return a+(b-m)*(b-m);},0)/picks.length);
-      if(sd<=0.18&&none<=picks.length){store.D.mu[k]=0.3*store.D.mu[k]+0.7*m;store.D.sig[k]=clamp(sd*0.8+0.04,0.05,0.2);
+      if(sd<=0.18&&none<=picks.length){store.D.mu[k]=0.3*store.D.mu[k]+0.7*m;store.D.sig[k]=clamp(Math.max(sd,within)*0.8+0.04,0.05,within>0?0.3:0.2);
         store.probeStatus[k]='important';out.push(CONT_LABEL[k]+' — важен (≈'+Math.round(m*100)+'% шкалы)');}
       else if(sd>=0.28||none>picks.length){store.frozen[k]=true;store.probeStatus[k]='frozen';out.push(CONT_LABEL[k]+' — безразличен, заморожен');}
     }else if(picks.length===1&&log.length===1){store.D.mu[k]=0.6*store.D.mu[k]+0.4*picks[0];}
@@ -355,31 +356,36 @@ function glassFromGenome(g){
 }
 
 /* --- learning: after a series the distribution moves toward liked variants (cross-entropy method) --- */
+/* survivors of a 'reject' page count as weak evidence: they only say "this is acceptable" */
+var W_ACC=0.35;
+function wOf(g){return g.w!=null?g.w:1;}
 function updateDist(D,liked){
-  var n=liked.length,before=JSON.parse(JSON.stringify(D));
+  var n=liked.reduce(function(s,g){return s+wOf(g);},0),before=JSON.parse(JSON.stringify(D));
   if(!n){Object.keys(CONT).forEach(function(k){if(geneInMode(k))D.sig[k]=Math.min(0.45,D.sig[k]*1.25);});return {n:0,before:before};}
   var a=Math.min(0.7,0.25+0.05*n);
   Object.keys(CONT).forEach(function(k){
-    var src=liked.filter(function(g){return learnsFrom(k,g);});
-    var xs=src.map(function(g){return g.c[k];}).filter(function(x){return x!=null;}),m,sd;
-    if(!xs.length)return;var n=xs.length;
+    var src=liked.filter(function(g){return learnsFrom(k,g)&&g.c[k]!=null;});
+    var xs=src.map(function(g){return g.c[k];}),ws=src.map(wOf),m,sd;
+    if(!xs.length)return;var n=ws.reduce(function(s,w){return s+w;},0),many=xs.length>1&&n>1;
     if(k==='hue'){
-      var cx=0,cy=0;xs.forEach(function(x){cx+=Math.cos(2*Math.PI*x);cy+=Math.sin(2*Math.PI*x);});cx/=n;cy/=n;
-      var R=Math.min(0.9999,Math.hypot(cx,cy));sd=n>1?Math.sqrt(-2*Math.log(Math.max(R,1e-4)))/(2*Math.PI):D.sig[k]*0.7;
+      var cx=0,cy=0;xs.forEach(function(x,i){cx+=ws[i]*Math.cos(2*Math.PI*x);cy+=ws[i]*Math.sin(2*Math.PI*x);});cx/=n;cy/=n;
+      var R=Math.min(0.9999,Math.hypot(cx,cy));sd=many?Math.sqrt(-2*Math.log(Math.max(R,1e-4)))/(2*Math.PI):D.sig[k]*0.7;
       var vx=(1-a)*Math.cos(2*Math.PI*D.mu[k])+a*cx,vy=(1-a)*Math.sin(2*Math.PI*D.mu[k])+a*cy;
       D.mu[k]=((Math.atan2(vy,vx)/(2*Math.PI))%1+1)%1;
     }else{
-      m=xs.reduce(function(s,x){return s+x;},0)/n;
-      sd=n>1?Math.sqrt(xs.reduce(function(s,x){return s+(x-m)*(x-m);},0)/(n-1)):D.sig[k]*0.7;
+      m=xs.reduce(function(s,x,i){return s+ws[i]*x;},0)/n;
+      sd=many?Math.sqrt(xs.reduce(function(s,x,i){return s+ws[i]*(x-m)*(x-m);},0)/n*xs.length/Math.max(1,xs.length-1)):D.sig[k]*0.7;
       D.mu[k]=(1-a)*D.mu[k]+a*m;
     }
+    /* survivors of a cull say what is acceptable, not where the best is: they may narrow the range, never widen it */
+    var accW=src.reduce(function(t,g){return t+(g.w!=null&&g.w<1?g.w:0);},0);if(accW>n/2)sd=Math.min(sd,D.sig[k]);
     D.sig[k]=clamp((1-a)*D.sig[k]+a*Math.max(sd,0.04),0.04,0.45);
   });
   Object.keys(CATS).forEach(function(k){
     var src=liked.filter(function(g){return learnsFrom(k,g);});
     if(!src.length)return;
     var opts=CATS[k],cnt=opts.map(function(){return 0.5;});
-    src.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]++;});
+    src.forEach(function(g){var ix=opts.indexOf(g.k[k]);if(ix>=0)cnt[ix]+=wOf(g);});
     if(k==='glass'&&!src.some(function(g){return g.f!=='glass'&&g.f!=='bg';})){
       /* only focus pages: they never show 'no glass', so keep its share and redistribute the rest */
       var pOff=D.p.glass[0],rest=1-pOff,cs=0;for(var i=1;i<cnt.length;i++)cs+=cnt[i];
@@ -393,13 +399,15 @@ function updateDist(D,liked){
 }
 function summaryHTML(res,D){
   if(!res.n)return '<p>В этой серии ничего не отмечено — разброс расширен, следующая серия будет разнообразнее.</p>';
+  /* in reject mode the survivors carry the learning */
   var B=res.before,rows=[];
   var sh=Object.keys(CONT).filter(geneInMode).map(function(k){return {k:k,d:B.sig[k]-D.sig[k]};}).sort(function(a,b){return b.d-a.d;});
   var narrowed=sh.filter(function(x){return x.d>0.02;}).slice(0,5).map(function(x){return CONT_LABEL[x.k];});
   var widened=sh.filter(function(x){return x.d<-0.02;}).slice(-3).map(function(x){return CONT_LABEL[x.k];});
   var prefs=Object.keys(CATS).filter(geneInMode).map(function(k){var p=D.p[k],i=p.indexOf(Math.max.apply(null,p));
     return CAT_LABEL[k]+': '+OPT_LABEL[CATS[k][i]]+' ('+Math.round(p[i]*100)+'%)';});
-  rows.push('<p>Отмечено вариантов: <b>'+res.n+'</b> из '+(PAGES*PER)+'.</p>');
+  var ss=store.seriesStats||{shown:PAGES*PER,liked:Math.round(res.n),rej:0};
+  rows.push('<p>Отмечено лучших: <b>'+ss.liked+'</b>'+(ss.rej?', отбраковано: <b>'+ss.rej+'</b>':'')+' из '+ss.shown+'.</p>');
   if(narrowed.length)rows.push('<p><b>Стало важным</b> (понравившиеся похожи): '+narrowed.join(', ')+'.</p>');
   if(widened.length)rows.push('<p><b>Похоже, безразлично</b>: '+widened.join(', ')+'.</p>');
   rows.push('<p><b>Предпочтения:</b><br>'+prefs.join('<br>')+'</p>');
@@ -465,7 +473,8 @@ function texChild(par,base){
 }
 function buildTexPage(){
   var base=sampleBase();store.pageCrop=pickCrop(base.st);
-  var pool=elites(),nDesc=pool.length?4:0,slots=shuffle([0,1,2,3,4,5,6,7,8]);
+  var pool=elites();if(markMode()==='rej')pool=(store.survivors||[]).filter(function(fv){return fv.g&&fv.g.f==='tex';}).concat(pool);
+  var nDesc=pool.length?4:0,slots=shuffle([0,1,2,3,4,5,6,7,8]);
   var ex=slots.slice(0,EXPLORE),ds=slots.slice(EXPLORE,EXPLORE+nDesc),items=[];
   for(var i=0;i<PER;i++){
     if(ds.indexOf(i)>=0){items.push(texChild(pickParent(pool),base));continue;}
@@ -524,9 +533,10 @@ function buildPage(){
   }
   var grid=$('grid');grid.innerHTML='';renderQueue=[];
   store.pageItems.forEach(function(it,i){
-    var d=document.createElement('div');d.className='tile'+(it.like?' sel':'');
+    var d=document.createElement('div');d.className='tile'+(it.like?' sel':'')+(it.rej?' rej':'');
     var cv=document.createElement('canvas');d.appendChild(cv);
     var ck=document.createElement('span');ck.className='ck';ck.textContent='✓';d.appendChild(ck);
+    var xk=document.createElement('span');xk.className='xk';xk.textContent='✕';d.appendChild(xk);
     attachTile(d,i);grid.appendChild(d);
     renderQueue.push({cv:cv,st:it.st,w:tileW,h:tileH});
   });
@@ -541,15 +551,27 @@ function updateHeader(){
   var pb=$('probeBar');if(store.probe&&store.probe.a){pb.textContent=(store.focus==='tex'?'Текстура · ':'')+'Проба: '+CONT_LABEL[store.probe.a]+' '+(store.probe.fa?'↑':'↓')+'  ·  '+CONT_LABEL[store.probe.b]+' '+(store.probe.fb?'←':'→');pb.style.display='';}
   else if(store.focus==='tex'){pb.textContent='Текстура · фрагмент 1:1 · удержите — обои целиком';pb.style.display='';}
   else pb.style.display='none';
-  $('send').textContent=n?('Отправить · '+n):'Отправить';
+  var nr=store.pageItems?store.pageItems.filter(function(x){return x.rej;}).length:0;
+  $('send').textContent=markMode()==='rej'?(nr?('Отправить · ✕'+nr):'Всё подходит →'):(n?('Отправить · '+n):'Отправить');updateSeg();
 }
 function favMode(fv){return (fv.g&&fv.g.f==='tex')?'tex':((fv.st&&fv.st.glass&&fv.st.glass.on)?'glass':'bg');}
 function trimFavorites(){var cnt={};store.favorites=store.favorites.filter(function(fv){var m=favMode(fv);cnt[m]=(cnt[m]||0)+1;return cnt[m]<=50;});}
+/* marking: 'like' picks the best, 'rej' strikes out what does not fit (default in the texture stage) */
+function markMode(){store.markModes=store.markModes||{};return store.markModes[store.focus]||(store.focus==='tex'?'rej':'like');}
+function updateSeg(){var m=markMode();document.querySelectorAll('#markSeg button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mk')===m);});}
+function setMarkMode(m){if(m===markMode())return;store.markModes=store.markModes||{};store.markModes[store.focus]=m;
+  (store.pageItems||[]).forEach(function(it){it.like=false;it.rej=false;});
+  document.querySelectorAll('.tile').forEach(function(t){t.classList.remove('sel');t.classList.remove('rej');});
+  save();updateSeg();updateHeader();toast(m==='rej'?'Отмечайте то, что точно не подходит':'Отмечайте лучшее');}
+document.querySelectorAll('#markSeg button').forEach(function(b){b.onclick=function(){setMarkMode(b.getAttribute('data-mk'));};});
+function toggleMark(i){var it=store.pageItems[i],el=document.querySelectorAll('.tile')[i];
+  if(markMode()==='rej'){it.rej=!it.rej;it.like=false;}else{it.like=!it.like;it.rej=false;}
+  if(el){el.classList.toggle('sel',!!it.like);el.classList.toggle('rej',!!it.rej);}save();updateHeader();}
 function attachTile(el,i){
   var t=null,long=false;
   el.addEventListener('pointerdown',function(){long=false;t=setTimeout(function(){long=true;openPreview(store.pageItems[i].st,i);},480);});
   el.addEventListener('pointerup',function(){clearTimeout(t);if(long)return;
-    var it=store.pageItems[i];it.like=!it.like;el.classList.toggle('sel',it.like);save();updateHeader();});
+    toggleMark(i);});
   el.addEventListener('pointerleave',function(){clearTimeout(t);});
   el.addEventListener('pointercancel',function(){clearTimeout(t);});
   el.addEventListener('contextmenu',function(e){e.preventDefault();});
@@ -557,9 +579,26 @@ function attachTile(el,i){
 $('send').onclick=function(){
   var items=store.pageItems||[];
   var rec={s:store.series,p:store.page,t:Date.now(),fmt:store.fmt,mode:store.focus,crop:store.focus==='tex'?store.pageCrop:null,probe:(store.probe&&store.probe.a)?store.probe:null,
-    items:items.map(function(it){return {g:it.g,like:it.like?1:0,z:feats(it.st)};})};
+    mark:markMode(),items:items.map(function(it){return {g:it.g,like:it.like?1:0,rej:it.rej?1:0,z:feats(it.st)};})};
   store.history.push(rec);pushPage(rec);(store.ghQueue=store.ghQueue||[]).push(rec);
-  if(store.probe&&store.probe.a){
+  var rejMode=markMode()==='rej';
+  store.seriesStats=store.seriesStats||{shown:0,liked:0,rej:0};store.seriesStats.shown+=items.length;
+  items.forEach(function(it){if(it.like)store.seriesStats.liked++;if(it.rej)store.seriesStats.rej++;});
+  if(store.probe&&store.probe.a&&rejMode){
+    /* a level counts as struck out when 2 of its 3 cells are; then the gene's acceptable zone is what is left */
+    var acc=items.filter(function(it){return !it.rej;});
+    [store.probe.a,store.probe.b].forEach(function(k){
+      var lv={};items.forEach(function(it){var u=r3(it.g.c[k]);lv[u]=lv[u]||{n:0,r:0};lv[u].n++;if(it.rej)lv[u].r++;});
+      var strong=Object.keys(lv).some(function(u){return lv[u].r>=2;}),us=acc.map(function(it){return it.g.c[k];});
+      var e={n:us.length,rej:items.length-us.length,mk:'rej',t:Date.now(),u:null};
+      if(strong&&us.length){var m=us.reduce(function(a,b){return a+b;},0)/us.length;e.u=r3(m);
+        e.s=r3(Math.sqrt(us.reduce(function(a,b){return a+(b-m)*(b-m);},0)/us.length));}
+      (store.probeLog[k]=store.probeLog[k]||[]).push(e);});
+    (store.pairLog=store.pairLog||[]).push({a:store.probe.a,b:store.probe.b,fa:!!store.probe.fa,fb:!!store.probe.fb,mk:'rej',
+      rejPos:items.map(function(it,i){return it.rej?i:-1;}).filter(function(i){return i>=0;}),
+      rejCells:items.filter(function(it){return it.rej;}).map(function(it){return [it.g.c[store.probe.a],it.g.c[store.probe.b]];}),t:Date.now()});
+  }
+  else if(store.probe&&store.probe.a){
     var lk=items.filter(function(it){return it.like;});
     [store.probe.a,store.probe.b].forEach(function(k){
       var us=lk.map(function(it){return it.g.c[k];});
@@ -568,6 +607,12 @@ $('send').onclick=function(){
   }
   items.forEach(function(it){if(it.like){if(!store.probe)store.seriesLiked.push(it.g);
     store.favorites.unshift({st:it.st,g:it.g,t:Date.now()});}});
+  if(rejMode&&!store.probe){
+    /* what survived the cull is acceptable: weak evidence for learning, and parents for the next pages */
+    store.survivors=store.survivors||[];
+    items.forEach(function(it){if(it.rej)return;var g=JSON.parse(JSON.stringify(it.g));g.w=W_ACC;store.seriesLiked.push(g);
+      store.survivors.unshift({st:it.st,g:it.g,t:Date.now()});});
+    if(store.survivors.length>40)store.survivors.length=40;}
   store.probe=null;
   trimFavorites();
   store.pageItems=null;
@@ -576,7 +621,7 @@ $('send').onclick=function(){
     var srec={series:store.series,liked:res.n,before:res.before,D:JSON.parse(JSON.stringify(store.D)),t:Date.now()};
     store.learnLog.push({series:store.series,liked:res.n,D:srec.D,t:srec.t});pushSeries(srec);
     var html=summaryHTML(res,store.D)+(probeNotes.length?'<p><b>Пробы:</b><br>'+probeNotes.join('<br>')+'</p>':'');
-    store.series++;store.page=1;store.seriesLiked=[];store.brainT=Date.now();save();pushBrain();ghFlush(true);
+    store.series++;store.page=1;store.seriesLiked=[];store.seriesStats=null;store.brainT=Date.now();save();pushBrain();ghFlush(true);
     openSheet('Серия '+(store.series-1)+' завершена',html+'<p class="muted">Следующая серия строится уже на обновлённых настройках.</p>');
   }else{store.page++;store.brainT=Date.now();save();pushBrain();ghFlush(false);}
   window.scrollTo(0,0);buildPage();
@@ -591,14 +636,14 @@ function openPreview(st,idx){
   var cv=$('pvCanvas');cv.style.width=w+'px';cv.style.height=h+'px';$('pvImg').style.display='none';cv.style.display='';
   drawTo(cv,st,w,h,dpr3());
   $('pvLike').style.display=idx>=0?'':'none';
-  if(idx>=0)$('pvLike').textContent=store.pageItems[idx].like?'✓ Нравится':'Нравится';
+  if(idx>=0)pvLikeLabel();
   $('pvShare').style.display='none';$('pvSave').style.display='';$('pvHint').textContent='';
   $('pv').classList.add('on');$('pv').classList.add('ctl');
 }
 $('pvClose').onclick=function(){$('pv').classList.remove('on');};
 ['pvCanvas','pvImg'].forEach(function(id){$(id).addEventListener('click',function(){$('pv').classList.toggle('ctl');});});
-$('pvLike').onclick=function(){if(pvIdx<0)return;var it=store.pageItems[pvIdx];it.like=!it.like;
-  this.textContent=it.like?'✓ Нравится':'Нравится';document.querySelectorAll('.tile')[pvIdx].classList.toggle('sel',it.like);save();updateHeader();};
+function pvLikeLabel(){var it=store.pageItems[pvIdx];$('pvLike').textContent=markMode()==='rej'?(it.rej?'✕ Лишнее':'Лишнее'):(it.like?'✓ Нравится':'Нравится');}
+$('pvLike').onclick=function(){if(pvIdx<0)return;toggleMark(pvIdx);pvLikeLabel();};
 $('pvSave').onclick=function(){
   var st=pvState,f=FORMATS.filter(function(x){return x.id===st.fmt;})[0]||FORMATS[0];
   $('busy').classList.add('on');
