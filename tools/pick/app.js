@@ -998,6 +998,19 @@ function viewDiag(){
     ' · doc '+document.documentElement.clientHeight+' · app '+Math.round(app.top)+'…'+Math.round(app.bottom)+' · safe '+Math.round(st)+'/'+Math.round(sb)+
     ' · zoom '+Math.round(100/(VIEW.z||1))+'% · ns '+(navigator.standalone===undefined?'-':(navigator.standalone?1:0))+' · dm '+dm+' · dpr '+(window.devicePixelRatio||1);
 }
+/* iOS home-screen app bug: once the keyboard has been shown, the window stays shorter by the status-bar height
+   (a dead black band at the bottom) until the app is force-quit. Hiding and re-showing the full-height root
+   makes WebKit measure the window again. Tried at start, on return to the app and after typing. */
+var unstuckAt=-1;
+function unstickViewport(why){
+  if(!VIEW||!VIEW.sa)return;
+  var port=innerWidth<=innerHeight,sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height),gap=sh*(VIEW.z||1)-innerHeight;
+  if(gap<=4||gap>160*(VIEW.z||1))return;
+  if(unstuckAt===innerHeight&&why!=='input')return;      /* already tried at this height: wait for the next return to the app */
+  unstuckAt=innerHeight;
+  var b=document.body;b.style.display='none';void b.offsetHeight;b.style.display='';
+  setTimeout(function(){fitViewport();if(typeof checkLayout==='function')checkLayout();},150);
+}
 function fitViewport(){
   var iw=window.innerWidth,ih=window.innerHeight,sa=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
   var port=iw<=ih,sw=port?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height),sh=port?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
@@ -1021,6 +1034,9 @@ else{
   if(window.visualViewport)visualViewport.addEventListener('resize',soon);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)soon();});
   window.addEventListener('pageshow',soon);
+  setTimeout(function(){unstickViewport('start');},400);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(function(){unstickViewport('return');},300);});
+  document.addEventListener('focusout',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range')setTimeout(function(){unstickViewport('input');},160);});
   setInterval(function(){if(!document.hidden&&!$('pv').classList.contains('on'))checkLayout();},1000);
   buildPage();checkLayout();
   if(store.screen===undefined)store.screen='recipe';showScreen(store.screen);
