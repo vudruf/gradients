@@ -424,7 +424,7 @@ function makeRenderer(canvas,extra){
   var FIN_N,PG=null;var P={
     base:prog(BASE_FS,['uRes','uN','uLab','uPt','uSoft','uSat','uWarp','uScale','uDens','uEvo','uBands','uOct','uIter','uWSeed',
       'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ','uView','uAsp','uXOct','uKeepC']),
-    fin:prog(typeof FINAL_PLAIN_FS!=='undefined'?FINAL_PLAIN_FS:FINAL_FS,FIN_N=['uBase','uRes','uGrain','uVig','uSeed','uGN','uGS','uGC','uGRefr','uGBevel','uGSpec','uGFrost','uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale','uGX','uGM'])
+    fin:prog(typeof FINAL_PLAIN_FS!=='undefined'?FINAL_PLAIN_FS:FINAL_FS,FIN_N=['uBase','uRes','uGrain','uVig','uSeed','uGN','uGS','uGC','uGRefr','uGBevel','uGSpec','uGFrost','uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale','uGX','uGM','uGOff'])
   };
   function finGlass(){if(!PG)PG=prog(FINAL_FS,FIN_N);return PG;}var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
@@ -464,7 +464,7 @@ function makeRenderer(canvas,extra){
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);var GU=glassUniforms(st,FA),FP=(GU.n>0&&!st._showZ)?finGlass():P.fin;gl.useProgram(FP.pr);u=FP.u;
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,baseT.t);
-    gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform2f(u.uFull,VW.fw,VW.fh);gl.uniform1f(u.uGSize,GS);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);
+    gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform2f(u.uFull,VW.fw,VW.fh);gl.uniform1f(u.uGSize,GS);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);var go=st.gOff||[0,0];gl.uniform2f(u.uGOff,go[0],go[1]);
     gl.uniform1f(u.uGrain,st._showZ?0:st.grain*GK);gl.uniform1f(u.uVig,st._showZ?0:st.vig);gl.uniform1f(u.uSeed,st.seed);
     
     gl.uniform1i(u.uGN,st._showZ?0:GU.n);gl.uniform4fv(u.uGS,GU.S);gl.uniform1fv(u.uGC,GU.C);var gx=GU.x||[0,1,1,0];gl.uniform4f(u.uGX,gx[0],gx[1],gx[2],gx[3]);gl.uniform1f(u.uGM,GU.mag==null?1:GU.mag);
@@ -605,7 +605,7 @@ FINAL_FS=[
 'uniform sampler2D uBase;uniform vec2 uRes;uniform float uGrain,uVig,uSeed;',
 'uniform int uGN;uniform vec4 uGS[6];uniform float uGC[6];',
 'uniform float uGRefr,uGBevel,uGSpec,uGFrost,uGDisp,uGK;uniform vec2 uGLight;',
-'uniform vec4 uView;uniform vec2 uFull;uniform float uGSize,uGChroma,uMott,uMScale;',
+'uniform vec4 uView;uniform vec2 uFull,uGOff;uniform float uGSize,uGChroma,uMott,uMScale;',
 /* uGX: thickness along the form, waviness, contour irregularity, back light; uGM: lens (1 = shrinks as before, -1 = magnifies) */
 'uniform vec4 uGX;uniform float uGM;',
 'float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*0.1031+uSeed);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}',
@@ -724,7 +724,7 @@ NOISE,
 ' }else c=texture2D(uBase,uv).rgb;',
 ' float v=length((fuv-0.5)*2.0);c*=pow(max(1.0-uVig*smoothstep(0.35,1.45,v),0.0),0.4545);',
 ' if(uMott>0.0){vec2 mp=fpx/uMScale+vec2(uSeed*71.3,uSeed*19.1);c*=1.0+uMott*0.3*fbm3(mp);}',
-' vec2 gp=(fpx-0.5)/uGSize;vec3 gv=vec3(vn(gp)-0.5);',
+' vec2 gp=(fpx-0.5+uGOff*uFull)/uGSize;vec3 gv=vec3(vn(gp)-0.5);',
 ' if(uGChroma>0.0)gv=mix(gv,vec3(vn(gp+vec2(31.7,11.3)),vn(gp+vec2(7.9,53.1)),vn(gp+vec2(97.3,23.9)))-0.5,uGChroma);',
 ' c+=gv*uGrain*0.16*mix(1.0,1.7,clamp(uGSize-1.0,0.0,1.0))*(0.35+0.65*(1.0-abs(c-0.5)*1.2));',
 ' c+=(hash(fpx+17.17)+hash(fpx+41.41)-1.0)/255.0;',
@@ -1078,6 +1078,192 @@ function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){ret
     SND.solo=-1;$('sFull').classList.remove('on');SND.last=0;});
   document.addEventListener('visibilitychange',function(){if(document.hidden&&SND.ac&&store&&store.screen==='snd'){try{SND.ac.suspend();}catch(e){}}});
 })();
+
+/* ===== «Звук», этап 2: исполнения. =====
+   Stage 1 (sets 1–4) asked which single link feels like the music. Stage 2 grows a whole performance the way Отбор
+   grew wallpapers: each tile is a genome of ~15 genes — strengths of the links that stage 1 found, behaviour of the
+   swirls, grain on the surface, the calm drift, and the dynamics (attack, release). The user marks the tiles that
+   feel right; the distribution moves towards them (and away from «surely not»), page by page.
+   Excerpts are 24 s now, to hold a transition, and their audio is kept apart from their features, so only the one
+   playing is in memory. These definitions replace the stage-1 ones of the same name (sound.js). */
+S_LEN=24;
+var P_GENES=[
+ ['pts','точки на ударах',0.55],['focus','резкость от энергии',0.5],['glow','цветное свечение',0.55],['sat','насыщенность',0.45],
+ ['tempo','дыхание в такт',0.45],['pulse','пульс на ударах',0.35],
+ ['sw','вихри сильнее с энергией',0.3],['swKick','рывок вихрей на удар',0.3],['swDrift','течение вихрей с энергией',0.3],['bands','волокнистость с энергией',0.3],
+ ['grain','фактура на поверхности',0.3],['calm','спокойный дрейф',0.5],['base','вихри в основе',0.4],
+ ['att','атака: резко ↔ плавно',0.3],['rel','затухание: коротко ↔ долго',0.4]];
+var P_REACT=['pts','focus','glow','sat','tempo','pulse','sw','swKick','swDrift','bands','grain'];
+function perfStore(){if(!store.snd2)store.snd2={v:1,m:P_GENES.map(function(x){return x[2];}),s:P_GENES.map(function(){return 0.22;}),series:1,page:0,log:[],cur:null,order:[]};return store.snd2;}
+function sndStore(){return perfStore();}
+
+/* --- storage: metadata + features in 'ex', the audio in 'pcm' --- */
+function sndDb(){return new Promise(function(res,rej){if(SND.db)return res(SND.db);var q;try{q=indexedDB.open('gradsnd',2);}catch(e){return rej(e);}
+  q.onupgradeneeded=function(){var db=q.result;if(!db.objectStoreNames.contains('ex'))db.createObjectStore('ex',{keyPath:'id'});if(!db.objectStoreNames.contains('pcm'))db.createObjectStore('pcm',{keyPath:'id'});};
+  q.onsuccess=function(){SND.db=q.result;res(SND.db);};q.onerror=function(){rej(q.error);};});}
+function pDb(store_,mode,fn){return sndDb().then(function(db){return new Promise(function(res,rej){var r=fn(db.transaction(store_,mode).objectStore(store_));
+  r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});});}
+/* stage 2 uses only the long excerpts; the short ones of stage 1 (which carry their audio inline) are left out */
+function sndDbAll(){return pDb('ex','readonly',function(s){return s.getAll();}).then(function(a){return (a||[]).filter(function(x){return x.v2;});});}
+function sndDbPut(rec){return pDb('ex','readwrite',function(s){return s.put(rec);});}
+function sndDbClear(){return pDb('ex','readwrite',function(s){return s.clear();}).then(function(){return pDb('pcm','readwrite',function(s){return s.clear();});});}
+function pDropShort(){return pDb('ex','readonly',function(s){return s.getAll();}).then(function(a){var ids=(a||[]).filter(function(x){return !x.v2;}).map(function(x){return x.id;});
+  return Promise.all(ids.map(function(id){return pDb('ex','readwrite',function(s){return s.delete(id);});}));}).catch(function(){});}
+function sndFixBeats(){}
+
+/* beats of an excerpt, from the rise of the low end against a local threshold (as in set 4) */
+function pBeats(mono,i0,sr,fr,F){var N=1024,H=N>>1,re=new Float32Array(N),im=new Float32Array(N),hz=sr/N,low=new Float32Array(fr),all=new Float32Array(fr),pl=new Float32Array(H),pa=new Float32Array(H),w=new Float32Array(N),i,j,f;
+  for(i=0;i<N;i++)w[i]=0.5-0.5*Math.cos(2*Math.PI*i/(N-1));
+  for(f=0;f<fr;f++){var c=i0+Math.round(f/S_FPS*sr)-H;for(i=0;i<N;i++){var v=(c+i>=0&&c+i<mono.length)?mono[c+i]:0;re[i]=v*w[i];im[i]=0;}sndFFT(re,im);
+    var lf=0,af=0;for(i=1;i<H;i++){var fq=i*hz;if(fq>6000)break;var m=Math.log(1+40*Math.sqrt(re[i]*re[i]+im[i]*im[i]));
+      if(fq>=40&&fq<=180){lf+=Math.max(0,m-pl[i]);pl[i]=m;}af+=Math.max(0,m-pa[i]);pa[i]=m;}
+    low[f]=f?lf:0;all[f]=f?af:0;}
+  var nl=sndPct(low,0.9)||1,na=sndPct(all,0.9)||1,o=new Float32Array(fr),k=0,last=-99,nk=0,W=15;for(f=0;f<fr;f++)o[f]=low[f]/nl+0.15*all[f]/na;
+  for(f=0;f<fr;f++){var mean=0,cnt=0;for(j=Math.max(0,f-W);j<=Math.min(fr-1,f+W);j++){mean+=o[j];cnt++;}mean/=cnt;
+    var peak=true;for(j=Math.max(0,f-3);j<=Math.min(fr-1,f+3);j++)if(o[j]>o[f])peak=false;
+    if(peak&&o[f]>mean*1.45+0.12&&low[f]>0.35*nl&&f-last>=6){k=1;last=f;nk++;}else k*=0.86;F[f*S_NF+6]=k;}
+  return nk;}
+function sndCut(ab,name,key){var sr=ab.sampleRate,n=ab.length,L=ab.getChannelData(0),Rr=ab.numberOfChannels>1?ab.getChannelData(1):L,mono=new Float32Array(n),i;
+  for(i=0;i<n;i++)mono[i]=(L[i]+Rr[i])*0.5;
+  var dur=n/sr,tt=[],t;for(t=0.5;t<dur-0.2;t+=0.1)tt.push(t);
+  var A=sndAnalyse(mono,sr,tt),dbs=A.map(function(a){return a[0];}),pkL=sndPct(dbs,0.98),act=A.filter(function(a){return a[0]>pkL-35;});if(!act.length)act=A;
+  var cents=act.map(function(a){return a[4];}),cm=cents.reduce(function(x,y){return x+y;},0)/cents.length,cd=cents.reduce(function(x,y){return x+Math.abs(y-cm);},0)/cents.length;
+  var S={pkL:pkL,norm:sndPct(act.map(function(a){return a[0];}),0.5),pkB:[1,2,3].map(function(j){return sndPct(A.map(function(a){return a[j];}),0.98);}),cm:cm,cd:cd};
+  var W=Math.round(S_LEN/0.1),half=W>>1,nA=A.length,picks=[];
+  if(nA<W+30)picks.push({kind:'whole',s:0});
+  else{var lv=dbs.map(function(d){return Math.max(d,pkL-40);}),ons=[0],cs=[0],co=[0];
+    for(i=1;i<nA;i++)ons.push(Math.max(0,lv[i]-lv[i-1]));
+    for(i=0;i<nA;i++){cs.push(cs[i]+lv[i]);co.push(co[i]+ons[i]);}
+    var cand=[];for(var s0=0;s0+W<=nA;s0+=5){var m1=(cs[s0+half]-cs[s0])/half,m2=(cs[s0+W]-cs[s0+half])/half;cand.push({s:s0,rise:m2-m1,dense:(cs[s0+W]-cs[s0])/W,beat:co[s0+W]-co[s0]});}
+    var free=function(c){return picks.every(function(p){return Math.abs(p.s-c.s)>=W*0.6;});};
+    var take=function(kind,score,min){var best=null;cand.forEach(function(c){if(!free(c))return;var v=score(c);if(best===null||v>best.v)best={v:v,c:c};});
+      if(best&&(min==null||best.v>=min))picks.push({kind:kind,s:best.c.s});};
+    take('rise',function(c){return c.rise;},2);take('beat',function(c){return c.beat;});take('fall',function(c){return -c.rise;},2);}
+  var jobs=picks.map(function(p){var start=Math.max(0,tt[p.s]-0.05),i0=Math.round(start*sr),len=Math.min(Math.round(S_LEN*sr),n-i0),pcm=new Int16Array(len*2),fd=Math.round(0.25*sr),k;
+    for(k=0;k<len;k++){var g=Math.min(1,k/fd,(len-1-k)/fd);pcm[2*k]=Math.max(-32767,Math.min(32767,L[i0+k]*g*32767));pcm[2*k+1]=Math.max(-32767,Math.min(32767,Rr[i0+k]*g*32767));}
+    var fr=Math.floor(len/sr*S_FPS),times=[];for(k=0;k<fr;k++)times.push(start+k/S_FPS);
+    var F=sndFeat(sndAnalyse(mono,sr,times),S),nk=pBeats(mono,i0,sr,fr,F),rec={id:key+'-'+p.kind,v2:1,track:name,kind:p.kind,start:Math.round(start*10)/10,sr:sr,feat:F,frames:fr,nk:nk};
+    sndTempo(rec);
+    return pDb('pcm','readwrite',function(s){return s.put({id:rec.id,pcm:pcm});}).then(function(){return sndDbPut(rec);});});
+  return Promise.all(jobs).then(function(){return picks.length;});}
+function sndImportFiles(files){if(SND.busy||!files||!files.length)return;SND.busy=true;sndStop();var list=[].slice.call(files,0,6),chain=Promise.resolve(),bad=0;
+  $('sEmpty').classList.add('on');$('sEmpty').classList.add('busy');
+  list.forEach(function(f,i){chain=chain.then(function(){sndStatus('Разбираю '+(i+1)+' из '+list.length+': «'+(f.name||'')+'»…');return sndImport(f);}).catch(function(){bad++;});});
+  chain.then(function(){return bad<list.length?pDropShort():null;}).then(function(){return sndDbAll();}).then(function(a){SND.ex=a;SND.busy=false;var S=sndStore();S.order=[];S.cur=null;save();
+    sndStatus(bad?(bad===list.length?'Не удалось прочитать файл. Подойдут WAV, MP3, M4A, FLAC.':'Часть файлов прочитать не удалось.'):'');sndResume();})
+   .catch(function(){SND.busy=false;sndStatus('Не удалось сохранить отрывки на этом устройстве.');});}
+
+/* --- playback: the audio of one excerpt is read when its page starts --- */
+function sndPlay(ex){var ac=sndAC();sndStop();SND.cur=ex;var tok=SND.playTok=(SND.playTok||0)+1;
+  pDb('pcm','readonly',function(s){return s.get(ex.id);}).then(function(r){if(tok!==SND.playTok||!r)return;var pcm=r.pcm,n=pcm.length>>1,ab=ac.createBuffer(2,n,ex.sr),l=ab.getChannelData(0),rr=ab.getChannelData(1);
+    for(var i=0;i<n;i++){l[i]=pcm[2*i]/32768;rr[i]=pcm[2*i+1]/32768;}
+    var s=ac.createBufferSource();s.buffer=ab;s.loop=true;s.connect(SND.gain);s.start();SND.src=s;SND.t0=ac.currentTime;SND.dur=n/ex.sr;});}
+
+/* --- genomes --- */
+function pGauss(){var u=Math.random()||1e-9,v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v);}
+function pSample(S,wide){var g={};P_GENES.forEach(function(x,i){g[x[0]]=+clamp(S.m[i]+pGauss()*S.s[i]*(wide?1.8:1),0,1).toFixed(2);});return g;}
+/* Variety. Each tile is drawn from many candidates and the one farthest from everything shown recently (last 40 pages)
+   and from the tiles already on this page is kept, so the same pattern does not come back again and again. Of the
+   8 tiles: 5 follow the learned distribution, 2 search wider, 1 is completely fresh (any values at all). */
+function pDist(a,b){var d=0;for(var i=0;i<a.length;i++){var x=a[i]-b[i];d+=x*x;}return Math.sqrt(d/a.length);}
+function pVec(g){return P_GENES.map(function(x){return g[x[0]];});}
+function pRecent(S){var out=[];(S.log||[]).slice(-40).forEach(function(r){(r.g||[]).forEach(function(v){if(v!==-1)out.push(v);});});return out;}
+function pPick(S,kind,taken,recent){var best=null,bd=-1;
+  for(var t=0;t<24;t++){var g=kind==='fresh'?(function(){var o={};P_GENES.forEach(function(x){o[x[0]]=+Math.random().toFixed(2);});return o;})():pSample(S,kind==='wide'),v=pVec(g),d=9;
+    taken.concat(recent).forEach(function(w){d=Math.min(d,pDist(v,w));});if(d>bd){bd=d;best=g;}}
+  best._k=kind;taken.push(pVec(best));return best;}
+function pCtrl(S){var g={};P_GENES.forEach(function(x,i){g[x[0]]=P_REACT.indexOf(x[0])>=0?0:S.m[i];});g.ctrl=1;return g;}
+function sndNewPage(){var S=sndStore();if(!SND.ex.length)return;
+  S.order=(S.order||[]).filter(function(id){return !!sndExOf(id);});
+  if(!S.order.length){S.order=SND.ex.map(function(x){return x.id;});for(var i=S.order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=S.order[i];S.order[i]=S.order[j];S.order[j]=t;}}
+  var gs=[],taken=[],recent=pRecent(S);for(i=0;i<PER-1;i++)gs.push(pPick(S,i<5?'dist':(i<7?'wide':'fresh'),taken,recent));gs.push(pCtrl(S));
+  for(i=gs.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=gs[i];gs[i]=gs[j];gs[j]=t;}
+  S.cur={ex:S.order.shift(),seed:newSeed(),pi:Math.floor(Math.random()*RECIPE_FAVS.length),gs:gs};save();sndStartPage();}
+function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex||!c.gs){S.cur=null;return sndNewPage();}
+  SND.page={ex:c.ex,seed:c.seed,pi:c.pi,kinds:c.gs.map(function(g){return g.ctrl?'ctrl':'perf';}),gs:c.gs,sel:{},rej:{}};
+  try{SND.B=sndBase(c.seed,c.pi);}catch(e){SND.B=null;}
+  SND.tiles=c.gs.map(function(g){return {g:g,mv:{},evoT:0,k0:0,ev:{},fs:0,parts:[]};});SND.tStart=performance.now();SND.last=0;
+  sndPlay(ex);sndUI();}
+/* the distribution follows the marks: towards the liked, away from «surely not»; no liked tile widens the search */
+function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy)return;sndAC();var ex=sndExOf(P.ex);
+  var lk=P.gs.filter(function(g,i){return P.sel[i]&&!g.ctrl;}),rj=P.gs.filter(function(g,i){return P.rej&&P.rej[i]&&!g.ctrl;}),ctrlLiked=P.gs.some(function(g,i){return g.ctrl&&P.sel[i];});
+  P_GENES.forEach(function(x,i){var k=x[0];
+    if(lk.length){var mu=lk.reduce(function(a,g){return a+g[k];},0)/lk.length;S.m[i]+=0.2*(mu-S.m[i]);S.s[i]=Math.max(0.1,S.s[i]*0.98);}
+    else S.s[i]=Math.min(0.3,S.s[i]*1.04);
+    if(rj.length){var mr=rj.reduce(function(a,g){return a+g[k];},0)/rj.length;S.m[i]=clamp(S.m[i]-0.08*(mr-S.m[i]),0,1);}
+    S.m[i]=+S.m[i].toFixed(4);S.s[i]=+S.s[i].toFixed(4);});
+  /* compact: each genome as a row of numbers in the order of P_GENES (-1 row = the control) */
+  var row={t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,g:P.gs.map(function(g){return g.ctrl?-1:P_GENES.map(function(x){return g[x[0]];});}),kd:P.gs.map(function(g){return g.ctrl?'c':(g._k||'d')[0];}),l:P.gs.map(function(g,i){return P.sel[i]?1:(P.rej&&P.rej[i]?-1:0);}),cl:ctrlLiked?1:0};
+  S.log.push(row);if(S.log.length>150)S.log=S.log.slice(-150);S.q=(S.q||[]).concat([row]).slice(-300);S.pages=(S.pages||0)+1;
+  S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
+  sndNewPage();if(end)sndSummary(true);}
+function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
+  /* every page goes up once, in batches; perf.json holds the current state of the search */
+  var batch=(S.q||[]).slice(),p=batch.length?ghPut('pick/sound/perf/'+batch[0].t+'-'+batch.length+'.json',batch,'perf pages s'+S.series):Promise.resolve();
+  p.then(function(){S.q=(S.q||[]).slice(batch.length);save();
+      return ghPut('pick/sound/perf.json',{v:1,updated:Date.now(),series:S.series,pages:S.pages||0,genes:P_GENES.map(function(x){return x[0];}),m:S.m,s:S.s,
+        excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start,beats:x.nk,bp:x.bp};})},'perf s'+S.series+' p'+S.page);})
+    .then(function(){SND.syncing=false;}).catch(function(){SND.syncing=false;});}
+
+/* --- one performance --- */
+function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2.2*g.rel,kick=false,a;
+  ['loud','volt','bass','mid','high','cent','kick'].forEach(function(k){var v=e[k],c=ev[k]==null?v:ev[k],tau=v>c?tA:tR;ev[k]=c+(v-c)*(1-Math.exp(-dt/tau));});
+  if(e.kick>(T.k0||0)+0.3){T.kc=(T.kc||0)+1;kick=true;}T.k0=e.kick;
+  var E=clamp(0.5*ev.loud+0.5*clamp(ev.volt,0,1),0,1),Vp=Math.max(0,ev.volt),Vn=Math.max(0,-ev.volt),f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,
+    ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,G=0.012+0.05*g.calm,bi=B._bright;
+  var st={};for(a in B)st[a]=B[a];st.flow={};for(a in B.flow)st.flow[a]=B.flow[a];
+  st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===bi;
+    var X=(p.x+m.dx)*asp,Y=p.y+m.dy,gg=G*(br?0.5:1)*(0.75+0.5*m.s),c=lvCurl(X*2.2+m.s*13,Y*2.2,z+m.s*0.3),al=Math.min(1,dt*1.3);
+    m.vx+=(c[0]*gg-m.vx)*al;m.vy+=(c[1]*gg-m.vy)*al;
+    var DX=m.dx*asp,DY=m.dy,dl=Math.hypot(DX,DY),Rr=br?0.1:0.17;if(dl>Rr){var sp=(dl-Rr)*3*dt/dl;m.vx-=DX*sp;m.vy-=DY*sp;}
+    m.vx-=DX*0.02*dt;m.vy-=DY*0.02*dt;m.dx+=m.vx*dt/asp;m.dy+=m.vy*dt;
+    var q={},kk;for(kk in p)q[kk]=p[kk];q.x=p.x+m.dx;q.y=p.y+m.dy;
+    var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1,rr=p.r*(1+(br?0.1:0.09)*wob);
+    rr*=1+0.4*g.tempo*Math.pow(Math.max(0,Math.cos(6.283*bph)),3)*(0.4+0.6*E);
+    rr*=1+0.55*g.pulse*ev.kick;q.r=rr;
+    var L=hexToOklab(p.c),l=L[0],ck=1;
+    l=l+Vp*0.2*g.glow*(1-l);ck*=1+1.1*g.glow*Vp;
+    ck*=clamp(1+1.5*g.sat*Vp-0.6*g.sat*Vn,0.3,2.8);
+    q.c=labToHex([clamp(l,0,0.985),L[1]*ck,L[2]*ck]);return q;});
+  /* points on beats */
+  var P=T.parts,nP=B.pts.length,room=MAXP-nP;
+  if(kick&&g.pts>0.12){var cnt=Math.round(1+4*g.pts);for(var j=0;j<cnt&&P.length<room;j++){var src=st.pts[((T.kc||0)*3+j)%nP],h=(T.pn=(T.pn||0)+1);
+      P.push({x:0.1+0.8*lvHash(h,1,1.3),y:0.1+0.8*lvHash(h,2,4.7),r:(0.05+0.08*g.pts)*(0.8+0.4*lvHash(h,3,9.1)),c:src.c,age:0,life:0.3+0.6*g.rel});}}
+  T.parts=P.filter(function(q){q.age+=dt;return q.age<q.life;});
+  T.parts.forEach(function(q){var u=q.age/q.life,fa=u<0.12?u/0.12:Math.pow(1-(u-0.12)/0.88,1.5);st.pts.push({x:q.x,y:q.y,r:q.r,a:Math.max(0.001,fa),c:q.c});});
+  st.soft=(B.soft||2)*(1+2*g.focus*E);
+  /* swirls: present in the base or not, stronger with energy, moving with energy, jolted on beats, more fibrous with energy */
+  var wb=0.55*g.base,w=wb+0.6*g.sw*E;
+  if(w>0.03){if(!((B.flow.warp||0)>0)){st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;st.flow.dens=0.15;}
+    st.flow.warp=clamp(w,0,0.95);st.flow.bands=clamp((st.flow.bands||0.5)+0.35*g.bands*E,0,0.95);}
+  else{st.flow.warp=0;st.flow.dens=0;}
+  T.fs+=dt*0.004*g.swDrift*(0.2+1.6*E);if(kick)T.fs+=0.005*g.swKick;st.flow.seed=(B.flow.seed||0)+T.fs;
+  T.evoT+=dt*0.14;st.flow.evo=(B.flow.evo||0)+T.evoT;
+  /* grain: stronger with energy, and it travels with the swirls instead of staying on the glass */
+  st.grain=0.12+0.5*g.grain*(0.4+0.6*E);var sc=st.flow.scale||2;st.gOff=[T.fs*37.3*sc/(3*asp),T.fs*61.7*sc/3];
+  st.keepC=1;
+  return st;}
+
+/* --- screen text and the summary --- */
+function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0,nx=0;
+  document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]),x=!!(P&&P.rej&&P.rej[i]);if(on)n++;if(x)nx++;t.classList.toggle('sel',on);t.classList.toggle('rej',x);});
+  $('sInfo').textContent=ex?('этап 2 · серия '+S.series+' · '+(S.page+1)+' из '+S_PAGES+' · '+(S_EXN[ex.kind]||'')+' · '+ex.track):'';
+  $('sNext').textContent=n?('Отмечено '+n+' — дальше'):(nx?'Дальше':'Ни одна — дальше');
+  var empty=!SND.ex.length||SND.busy;$('sEmpty').classList.toggle('on',empty);$('sEmpty').classList.toggle('busy',!!SND.busy);
+  if(!SND.busy&&!SND.ex.length){var b=$('sEmpty').querySelector('b'),p=$('sEmpty').querySelector('p');if(b)b.textContent='Этап 2: выберите песни ещё раз';
+    if(p)p.textContent='Теперь каждая плитка — целое исполнение, и отрывки длиннее, по 24 секунды, чтобы захватить переход. Можно выбрать до 6 песен сразу. Музыка остаётся на этом устройстве.';}}
+function sndSummary(seriesEnd){var S=sndStore(),pages=S.pages||S.log.length,cl=S.log.reduce(function(a,x){return a+(x.cl||0);},0);
+  var h='<h3>'+(seriesEnd?'Серия пройдена':'Что выучено')+'</h3><p class="muted">Куда сдвинулось исполнение по вашим отметкам. Страниц: '+pages+'. Полоса — значение, тень вокруг — разброс, в котором ещё идёт поиск.</p>';
+  P_GENES.forEach(function(x,i){var m=S.m[i],s=S.s[i];h+='<div class="sRow"><span>'+x[1]+'</span><i style="position:relative"><b style="position:absolute;left:'+Math.max(0,(m-s)*100)+'%;width:'+Math.min(100,2*s*100)+'%;opacity:.3"></b><b style="position:absolute;left:0;width:'+Math.round(m*100)+'%"></b></i><em>'+Math.round(m*100)+'</em></div>';});
+  var rows=[];(S.log||[]).slice(-12).forEach(function(r){(r.g||[]).forEach(function(v){if(v!==-1)rows.push(v);});});
+  if(rows.length>1){var sum=0,n=0,dup=0;for(var a2=0;a2<rows.length;a2++)for(var b2=a2+1;b2<rows.length;b2++){var dd=pDist(rows[a2],rows[b2]);sum+=dd;n++;if(dd<0.08)dup++;}
+    var fr=(S.log||[]).slice(-12).reduce(function(a,r){return a+((r.kd||[]).filter(function(k){return k==='f';}).length&&r.l?r.l.filter(function(v,i){return v===1&&(r.kd||[])[i]==='f';}).length:0);},0);
+    h+='<p class="muted">Разнообразие последних '+Math.min(12,S.log.length)+' страниц: '+rows.length+' исполнений, среднее различие между ними '+Math.round(sum/n*100)+' из 100, почти одинаковых пар: '+dup+'. Совсем новых (случайных) исполнений вы отметили: '+fr+'.</p>';}
+  h+='<p class="muted">Одна плитка на странице — контроль: она не реагирует на звук. '+(cl?'Её отмечали '+cl+' раз — значит, иногда спокойная картинка лучше реакции.':'Её не отмечали ни разу.')+'</p>'+
+     '<div class="rRow"><button class="btn danger" id="sClear">Убрать музыку</button><button class="btn primary" id="sSumOk" style="flex:1">Продолжить</button></div>';
+  $('sSumBox').innerHTML=h;$('sSum').classList.add('on');
+  $('sSumOk').onclick=function(){$('sSum').classList.remove('on');sndAC();};
+  $('sClear').onclick=function(){sndStop();sndDbClear().then(function(){SND.ex=[];var S2=sndStore();S2.cur=null;S2.order=[];save();$('sSum').classList.remove('on');sndResume();});};}
 
 /* ===================== ОТБОР: интерактивная эволюция ===================== */
 var store=null;
@@ -1943,7 +2129,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0256';
+var APP_VERSION='2026.12.20-0315';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
