@@ -1586,7 +1586,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-0412';
+var APP_VERSION='2026.12.19-1322';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1892,7 +1892,8 @@ function liveUiTimer(){clearTimeout(LV.uiT);LV.uiT=setTimeout(function(){documen
 
 /* --- the picture of this moment: the chosen variant, pushed by the sound, then breathing --- */
 function liveBase(){var r=wallSettings(),e=LV.env,a1=r.a1,a2=r.a2,heard=LV.mic||LV.track;
-  if(heard){a1=clamp(a1+0.25-1.25*e.loud,-1,1);a2=clamp(a2+(e.cent-0.45)*1.5,-1,1);}
+  /* the music no longer pushes towards Драма (that is where the blacks came from); it moves the hue instead */
+  if(heard){a2=clamp(a2+(e.cent-0.45)*0.5,-1,1);}
   var key=[r.page,r.i,a1.toFixed(2),a2.toFixed(2),r.hueOff,r.pal,store.fmt].join('|');
   if(key!==LV.baseKey){var q={};for(var k in r)q[k]=r[k];q.a1=a1;q.a2=a2;
     if(!WL.ord||WL.ordSeed!==r.page){WL.ord=parentOrder(r.page);WL.ordSeed=r.page;}
@@ -1935,12 +1936,23 @@ function liveMove(B,t,dt){var e=LV.env,heard=!!(LV.mic||LV.track),energy=heard?c
   return P;}
 function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[k];
   st.flow={};for(k in B.flow)st.flow[k]=B.flow[k];
-  var rot=(11*(2*lvNoise(t*0.018,7.7,1.3)-1))*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick,P=liveMove(B,t,dt);
+  /* the music walks along the hue strip: a brighter sound turns the colours one way, a darker one the other,
+     loudness adds to it; the knob on the strip follows */
+  var heard=!!(LV.mic||LV.track),
+    hs=LV.hs||(LV.hs={m:0.45,d:0.08}),tgt=0;
+  /* judged against the track's own usual tone, so any song, bright or dull, walks the whole strip */
+  if(heard){hs.m+=(e.cent-hs.m)*Math.min(1,dt/18);hs.d+=(Math.abs(e.cent-hs.m)-hs.d)*Math.min(1,dt/18);
+    tgt=clamp((e.cent-hs.m)/Math.max(hs.d,0.03),-2,2)*48+(e.loud-0.5)*40;}
+  LV.hue=(LV.hue||0)+(tgt-(LV.hue||0))*Math.min(1,dt/1.1);
+  var rotD=11*(2*lvNoise(t*0.018,7.7,1.3)-1)+LV.hue;LV.rotD=rotD;
+  var rot=rotD*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick,P=liveMove(B,t,dt);
   st.pts=P.map(function(o,i){var p=o.p,m=o.m,q={};for(var k in p)q[k]=p[k];
     q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1;
     q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick):(1+0.09*wob));
-    var L=hexToOklab(p.c);q.c=labToHex([L[0],L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);return q;});
+    var L=hexToOklab(p.c),l=L[0];if(l<0.36)l=0.36-(0.36-l)*0.5;   /* careful with black: the darkest colours are lifted, never pure black */
+    q.c=labToHex([l,L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);return q;});
+  st.vig=(B.vig||0)*0.5;
   LV.evoT+=dt*0.09*(1+3*e.mid+2*kick);st.flow.evo=LV.evo0+LV.evoT;
   st.grain=B.grain*(1+1.6*e.high);
   return st;}
@@ -1951,6 +1963,8 @@ function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV
   var ff=LV.ff||wallFit(),pw,ph;
   if(LV.recSize){pw=LV.recSize[0];ph=LV.recSize[1];}else{pw=Math.max(2,Math.round(ff.w*LV.scale));ph=Math.max(2,Math.round(ff.h*LV.scale));}
   try{LV.lr.draw(st,pw,ph);}catch(e){}
+  if(WL.st&&!document.body.classList.contains('lvHide')){var hq=wallSettings().hueOff+(LV.rotD||0);hq=((hq+180)%360+360)%360-180;
+    $('wKnob').style.left=((hq+180)/360*100)+'%';$('wKnob').style.background=stripHex(mainLab(WL.st),LV.rotD||0);}
   if(LV.syn)liveSynStep(t);
   /* keep it smooth: fewer pixels when frames come slowly, more when there is room */
   if(!LV.recSize&&LV.iv.length>=24){var m=LV.iv.reduce(function(a,b){return a+b;},0)/LV.iv.length;
