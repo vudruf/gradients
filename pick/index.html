@@ -1100,7 +1100,9 @@ function sndStore(){return perfStore();}
 /* --- storage: metadata + features in 'ex', the audio in 'pcm' --- */
 function sndDb(){return new Promise(function(res,rej){if(SND.db)return res(SND.db);var q;try{q=indexedDB.open('gradsnd',2);}catch(e){return rej(e);}
   q.onupgradeneeded=function(){var db=q.result;if(!db.objectStoreNames.contains('ex'))db.createObjectStore('ex',{keyPath:'id'});if(!db.objectStoreNames.contains('pcm'))db.createObjectStore('pcm',{keyPath:'id'});};
-  q.onsuccess=function(){SND.db=q.result;res(SND.db);};q.onerror=function(){rej(q.error);};});}
+  /* another open copy of the app (an old version in another tab) blocks the upgrade of the storage: say so instead of waiting forever */
+  q.onblocked=function(){try{sndStatus('Закройте другие вкладки и окна с Отбором — они держат старое хранилище. Потом обновите эту страницу.');}catch(e){}};
+  q.onsuccess=function(){SND.db=q.result;SND.db.onversionchange=function(){try{SND.db.close();}catch(e){}SND.db=null;};res(SND.db);};q.onerror=function(){rej(q.error);};});}
 function pDb(store_,mode,fn){return sndDb().then(function(db){return new Promise(function(res,rej){var r=fn(db.transaction(store_,mode).objectStore(store_));
   r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});});}
 /* stage 2 uses only the long excerpts; the short ones of stage 1 (which carry their audio inline) are left out */
@@ -2129,7 +2131,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0315';
+var APP_VERSION='2026.12.20-0321';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
