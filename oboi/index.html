@@ -785,29 +785,46 @@ var S_KINDS=[
  {id:'glow',n:'энергия → цветное свечение'},
  {id:'pulse',n:'удары → пульс размеров'},
  {id:'tempo',n:'темп → дыхание в такт'},
- {id:'size',n:'энергия → пятна крупнее'},
  {id:'sat',n:'энергия → насыщенность'},
- {id:'shade',n:'энергия → цвет в тенях'},
  {id:'sw',n:'энергия → сила завихрений'},
- {id:'comp',n:'удары → вспышка противоположного цвета'},
  {id:'contr',n:'энергия → контраст между пятнами'},
- {id:'wind',n:'энергия → ветер (общий снос)'},
- {id:'ripple',n:'удары → волна от светлого пятна'},
  {id:'spawn+focus',n:'точки + резкость'},
  {id:'spawn+pulse',n:'точки + пульс'},
- {id:'focus+glow',n:'резкость + свечение'}];
+ {id:'focus+glow',n:'резкость + свечение'},
+ {id:'glow+sat',n:'свечение + насыщенность'},
+ {id:'glow+tempo',n:'свечение + дыхание в такт'}];
 /* beat period and phase of an excerpt, from its own beats (autocorrelation over 0.33–1 s) */
+/* Beats, version 2: found in the excerpt itself, from the rise of the low end (40–180 Hz) with a little of the
+   whole spectrum, against a threshold that follows the local level. The first detector compared overall loudness
+   with the track and missed the beats of densely mixed songs (points on beats then never appeared there). */
+function sndBeats(ex){if(ex.kv===2)return false;var sr=ex.sr,pcm=ex.pcm,n=pcm.length>>1,mono=new Float32Array(n),i,j;
+  for(i=0;i<n;i++)mono[i]=(pcm[2*i]+pcm[2*i+1])/65536;
+  var N=1024,H=N>>1,re=new Float32Array(N),im=new Float32Array(N),hz=sr/N,fr=ex.frames,low=new Float32Array(fr),all=new Float32Array(fr),pl=new Float32Array(H),pa=new Float32Array(H),w=new Float32Array(N);
+  for(i=0;i<N;i++)w[i]=0.5-0.5*Math.cos(2*Math.PI*i/(N-1));
+  for(var f=0;f<fr;f++){var c=Math.round(f/S_FPS*sr)-H;for(i=0;i<N;i++){var v=(c+i>=0&&c+i<n)?mono[c+i]:0;re[i]=v*w[i];im[i]=0;}sndFFT(re,im);
+    var lf=0,af=0;for(i=1;i<H;i++){var fq=i*hz;if(fq>6000)break;var m=Math.log(1+40*Math.sqrt(re[i]*re[i]+im[i]*im[i]));
+      if(fq>=40&&fq<=180){lf+=Math.max(0,m-pl[i]);pl[i]=m;}af+=Math.max(0,m-pa[i]);pa[i]=m;}
+    low[f]=f?lf:0;all[f]=f?af:0;}
+  var nl=sndPct(low,0.9)||1,na=sndPct(all,0.9)||1,o=new Float32Array(fr);for(f=0;f<fr;f++)o[f]=low[f]/nl+0.15*all[f]/na;
+  var F=ex.feat,k=0,last=-99,nk=0,W=15;
+  for(f=0;f<fr;f++){var mean=0,cnt=0;for(j=Math.max(0,f-W);j<=Math.min(fr-1,f+W);j++){mean+=o[j];cnt++;}mean/=cnt;
+    var peak=true;for(j=Math.max(0,f-3);j<=Math.min(fr-1,f+3);j++)if(o[j]>o[f])peak=false;
+    if(peak&&o[f]>mean*1.45+0.12&&low[f]>0.35*nl&&f-last>=6){k=1;last=f;nk++;}else k*=0.86;F[f*S_NF+6]=k;}
+  ex.kv=2;ex.nk=nk;ex.bp=0;return true;}
+function sndFixBeats(){SND.ex.forEach(function(ex){try{if(sndBeats(ex)){sndTempo(ex);sndDbPut(ex).catch(function(){});}}catch(e){}});}
 function sndTempo(ex){if(ex.bp)return;var F=ex.feat,n=ex.frames,o=new Float32Array(n),i,L,best=15,bv=-1;
   for(i=1;i<n;i++){var a=F[i*S_NF+6]-F[(i-1)*S_NF+6],b=F[i*S_NF+1]-F[(i-1)*S_NF+1];o[i]=Math.max(0,a)+Math.max(0,b)*0.5;}
-  for(L=10;L<=30;L++){var v=0;for(i=L;i<n;i++)v+=o[i]*o[i-L];v/=(n-L);if(v>bv){bv=v;best=L;}}
+  var ac=[];for(L=10;L<=30;L++){var v=0;for(i=L;i<n;i++)v+=o[i]*o[i-L];v/=(n-L);ac[L]=v;if(v>bv)bv=v;}
+  for(L=10;L<=30;L++)if(ac[L]>=0.85*bv){best=L;break;}   /* the shortest period that fits: not a multiple of the beat */
   var bo=0,bs=-1;for(var off=0;off<best;off++){var sm=0;for(i=off;i<n;i+=best)sm+=o[i];if(sm>bs){bs=sm;bo=off;}}
   ex.bp=best/S_FPS;ex.ph=bo/S_FPS;}
 var S_EXN={rise:'взрыв',dense:'плотно',fall:'спад',beat:'ритм',whole:'целиком'};
-var S_OLD={lamp:'энергия → яркость (белеет)',fine:'верха → мелкость',hue:'тембр → оттенок',step:'движение шагами',pitch:'высота → светлое пятно',bass:'бас → светлое пятно',push:'удары → толчки',grain:'верха → зерно',spd:'энергия → скорость пятен',evo:'энергия → скорость течений',zoom:'бас → масштаб',bands:'полосы → соседи'};
+var S_OLD={wind:'ветер',size:'пятна крупнее',comp:'вспышка противоположного цвета',ripple:'волна от светлого пятна',shade:'цвет в тенях',lamp:'энергия → яркость (белеет)',fine:'верха → мелкость',hue:'тембр → оттенок',step:'движение шагами',pitch:'высота → светлое пятно',bass:'бас → светлое пятно',push:'удары → толчки',grain:'верха → зерно',spd:'энергия → скорость пятен',evo:'энергия → скорость течений',zoom:'бас → масштаб',bands:'полосы → соседи'};
 function sndKindName(id){if(id==='ctrl')return 'контроль: без реакции';var k=S_KINDS.filter(function(x){return x.id===id;})[0];return k?k.n:(S_OLD[id]||id);}
-function sndStore(){if(!store.snd)store.snd={v:3,series:1,page:0,log:[],shown:{},liked:{},rej:{},order:[],cur:null};var S=store.snd;
+function sndStore(){if(!store.snd)store.snd={v:4,series:1,page:0,log:[],shown:{},liked:{},rej:{},order:[],cur:null};var S=store.snd;
   if((S.v||1)<2){S.gen1={shown:S.shown,liked:S.liked,pages:S.log.length};S.shown={};S.liked={};S.rej={};S.v=2;S.series=1;S.page=0;S.cur=null;}
   if(S.v<3){S.gen2={shown:S.shown,liked:S.liked,rej:S.rej};S.shown={};S.liked={};S.rej={};S.v=3;S.series=1;S.page=0;S.cur=null;}
+  if(S.v<4){S.gen3={shown:S.shown,liked:S.liked,rej:S.rej};S.shown={};S.liked={};S.rej={};S.v=4;S.series=1;S.page=0;S.cur=null;}
   if(!S.rej)S.rej={};return S;}
 
 /* --- storage of excerpts: IndexedDB on this device only --- */
@@ -884,7 +901,7 @@ function sndImportFiles(files){if(SND.busy||!files||!files.length)return;SND.bus
   $('sEmpty').classList.add('on');$('sEmpty').classList.add('busy');
   list.forEach(function(f,i){chain=chain.then(function(){sndStatus('Разбираю '+(i+1)+' из '+list.length+': «'+(f.name||'')+'»…');return sndImport(f);})
     .catch(function(){bad++;});});
-  chain.then(function(){return sndDbAll();}).then(function(a){SND.ex=a;SND.busy=false;var S=sndStore();S.order=[];S.cur=null;save();
+  chain.then(function(){return sndDbAll();}).then(function(a){SND.ex=a;sndFixBeats();SND.busy=false;var S=sndStore();S.order=[];S.cur=null;save();
     sndStatus(bad?(bad===list.length?'Не удалось прочитать файл. Подойдут WAV, MP3, M4A, FLAC.':'Часть файлов прочитать не удалось.'):'');sndResume();})
    .catch(function(){SND.busy=false;sndStatus('Не удалось сохранить отрывки на этом устройстве.');});}
 
@@ -975,13 +992,13 @@ function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex){S.c
   sndTempo(ex);sndPlay(ex);sndUI();}
 function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy)return;sndAC();var ex=sndExOf(P.ex),liked=P.kinds.filter(function(k,i){return P.sel[i];}),rj=P.kinds.filter(function(k,i){return P.rej&&P.rej[i];});
   P.kinds.forEach(function(k){S.shown[k]=(S.shown[k]||0)+1;});liked.forEach(function(k){S.liked[k]=(S.liked[k]||0)+1;});rj.forEach(function(k){S.rej[k]=(S.rej[k]||0)+1;});
-  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked,x:rj,g:3});if(S.log.length>1500)S.log=S.log.slice(-1500);
+  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked,x:rj,g:4});if(S.log.length>1500)S.log=S.log.slice(-1500);
   S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
   sndNewPage();if(end)sndSummary(true);}
 /* marks go to the private repo through Отбор's own sync (every 4 pages and at the end of a series) */
 function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
-  ghPut('pick/sound/vocab.json',{v:3,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,rej:S.rej,gen1:S.gen1,gen2:S.gen2,log:S.log,
-      excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start};})},'sound s'+S.series+' p'+S.page)
+  ghPut('pick/sound/vocab.json',{v:4,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,rej:S.rej,gen1:S.gen1,gen2:S.gen2,gen3:S.gen3,log:S.log,
+      excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start,beats:x.nk,bp:x.bp};})},'sound s'+S.series+' p'+S.page)
     .then(function(){SND.syncing=false;S.synced=Date.now();save();}).catch(function(){SND.syncing=false;});}
 
 /* --- screen --- */
@@ -1027,14 +1044,14 @@ function sndFrame(now){SND.raf=requestAnimationFrame(sndFrame);if(document.hidde
 function sndResume(){var S=sndStore();sndUI();if(!SND.ex.length){SND.B=null;sndStop();return;}
   if(S.cur&&sndExOf(S.cur.ex))sndStartPage();else sndNewPage();}
 function sndOpen(){sndBuildGrid();SND.scale=Math.min(SND.scale,Math.min(dpr3(),2));
-  if(!SND.loaded){SND.loaded=true;sndDbAll().then(function(a){SND.ex=a;sndResume();}).catch(function(){SND.ex=[];sndResume();});}else sndResume();
+  if(!SND.loaded){SND.loaded=true;sndDbAll().then(function(a){SND.ex=a;sndFixBeats();sndResume();}).catch(function(){SND.ex=[];sndResume();});}else sndResume();
   if(!SND.raf)SND.raf=requestAnimationFrame(sndFrame);}
 function sndClose(){sndStop();SND.solo=-1;
   SND.rs.forEach(function(r){try{var x=r&&r.gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();}catch(e){}});SND.rs=[];var g=$('sGrid');if(g)g.innerHTML='';if(SND.raf){cancelAnimationFrame(SND.raf);SND.raf=0;}var f=$('sFull');if(f)f.classList.remove('on');}
 /* what the marks say so far */
 function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){return k.id;}).concat(['ctrl']).map(function(id){var n=S.shown[id]||0,l=S.liked[id]||0;return {id:id,n:n,l:l,x:S.rej[id]||0,r:n?l/n:-1};})
     .sort(function(a,b){return b.r-a.r;}),tracks={};SND.ex.forEach(function(x){tracks[x.track]=1;});
-  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Страниц в этом наборе: '+S.log.filter(function(x){return x.g===3;}).length+'. ✕ — сколько раз отмечено «точно не то».</p>';
+  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Страниц в этом наборе: '+S.log.filter(function(x){return x.g===4;}).length+'. ✕ — сколько раз отмечено «точно не то».</p>';
   rows.forEach(function(r){h+='<div class="sRow'+(r.id==='ctrl'?' ctl':'')+'"><span>'+sndKindName(r.id)+'</span><i><b style="width:'+(r.r>0?Math.round(r.r*100):0)+'%"></b></i><em>'+(r.n?r.l+' из '+r.n+(r.x?' · ✕'+r.x:''):'—')+'</em></div>';});
   h+='<p class="muted">Контроль не реагирует на звук. Если он набирает столько же, сколько связка, эта связка не ощущается.</p>'+
      '<p class="muted">Музыка: '+SND.ex.length+' отрывков из '+Object.keys(tracks).length+' композиций. Хранится только на этом устройстве.</p>'+
@@ -1926,7 +1943,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0251';
+var APP_VERSION='2026.12.20-0256';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
