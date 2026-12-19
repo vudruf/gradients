@@ -1593,7 +1593,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-1540';
+var APP_VERSION='2026.12.19-1545';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1880,7 +1880,7 @@ function liveSetup(){
   window.addEventListener('resize',function(){var f=liveFormat();if(f!==store.fmt&&!LV.rec){store.fmt=f;save();wallRender(true);}});
 }
 function liveStart(){
-  LV.t0=performance.now();LV.cap=Math.min(dpr3()*vvScale(),2.2);requestAnimationFrame(liveFrame);
+  LV.t0=performance.now();LV.cap=Math.min(dpr3()*vvScale(),2.2);LV.scale=Math.min(LV.scale,LV.cap);requestAnimationFrame(liveFrame);
   var w=$('wall');w.addEventListener('touchstart',liveTouch,{passive:true,capture:true});w.addEventListener('mousedown',liveTouch,true);liveUiTimer();
   /* the note icon chooses a track (a direct tap on the hidden file input under it); ▶ / ❚❚ plays and pauses it */
   $('lvFile').addEventListener('click',function(){liveAC();});
