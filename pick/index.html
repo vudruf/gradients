@@ -1586,7 +1586,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-1322';
+var APP_VERSION='2026.12.19-1333';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1854,7 +1854,7 @@ function wallBoot(){
    Everything moves through the same taste space as the fingers do, so it stays in the same style. ===== */
 var LV={t0:0,last:0,lastDraw:0,lr:null,cv:null,scale:1.5,iv:[],base:null,baseKey:'',bright:-1,evo0:0,evoT:0,a1:0,a2:0,
   ac:null,an:null,fd:null,td:null,prevMag:null,flux:0,src:null,mic:null,el:null,elSrc:null,track:false,syn:null,rec:null,recSize:null,
-  env:{loud:0,cent:0.45,bass:0,mid:0,high:0,kick:0},uiT:0,wasHidden:false,wl:null};
+  env:{loud:0,cent:0.45,bass:0,mid:0,high:0,kick:0,volt:0},uiT:0,wasHidden:false,wl:null};
 function fr(x){return x-Math.floor(x);}
 function liveRnd(i,k){return fr(Math.sin(i*12.9898+k*78.233)*43758.5453);}
 /* a video for YouTube is 16:9: a landscape window (a computer, a turned phone) gets 1920×1080 */
@@ -1945,13 +1945,17 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[
     tgt=clamp((e.cent-hs.m)/Math.max(hs.d,0.03),-2,2)*48+(e.loud-0.5)*40;}
   LV.hue=(LV.hue||0)+(tgt-(LV.hue||0))*Math.min(1,dt/1.1);
   var rotD=11*(2*lvNoise(t*0.018,7.7,1.3)-1)+LV.hue;LV.rotD=rotD;
-  var rot=rotD*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick,P=liveMove(B,t,dt);
+  var rot=rotD*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick,P=liveMove(B,t,dt),V=heard?e.volt:0,Vp=Math.max(0,V),Vn=Math.max(0,-V);
   st.pts=P.map(function(o,i){var p=o.p,m=o.m,q={};for(var k in p)q[k]=p[k];
     q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1;
-    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick):(1+0.09*wob));
+    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick+0.42*Vp):(1+0.09*wob+0.08*Vp));
     var L=hexToOklab(p.c),l=L[0];if(l<0.36)l=0.36-(0.36-l)*0.5;   /* careful with black: the darkest colours are lifted, never pure black */
-    q.c=labToHex([l,L[1]*ca-L[2]*sa,L[1]*sa+L[2]*ca]);return q;});
+    /* the lamp: more voltage → everything glows brighter and richer, the light itself swells and whitens;
+       less → a slight dimming (never towards black) */
+    var up=o.br?0.5:0.15,ck=(1+0.4*Math.min(Vp,0.8))*(o.br?1-0.55*clamp(Vp-0.5,0,1):1-0.2*clamp(Vp-0.9,0,1));
+    l=l+Vp*up*(1-l)-Vn*0.07*l;
+    q.c=labToHex([clamp(l,0,0.985),(L[1]*ca-L[2]*sa)*ck,(L[1]*sa+L[2]*ca)*ck]);return q;});
   st.vig=(B.vig||0)*0.5;
   LV.evoT+=dt*0.09*(1+3*e.mid+2*kick);st.flow.evo=LV.evo0+LV.evoT;
   st.grain=B.grain*(1+1.6*e.high);
@@ -1977,19 +1981,24 @@ function liveAC(){if(!LV.ac){var C=window.AudioContext||window.webkitAudioContex
     LV.fd=new Float32Array(LV.an.frequencyBinCount);LV.td=new Float32Array(LV.an.fftSize);}
   if(LV.ac.state!=='running')LV.ac.resume();return LV.ac;}
 function liveListen(dt){var e=LV.env,go=function(k,v,up,down){e[k]+=(v-e[k])*(v>e[k]?up:down);};
-  if(!(LV.mic||LV.track)||!LV.an){['loud','bass','mid','high'].forEach(function(k){e[k]*=0.9;});e.kick*=0.85;e.cent+=(0.45-e.cent)*0.03;return;}
+  if(!(LV.mic||LV.track)||!LV.an){['loud','bass','mid','high','volt'].forEach(function(k){e[k]*=0.9;});e.kick*=0.85;e.cent+=(0.45-e.cent)*0.03;return;}
   var an=LV.an,sr=LV.ac.sampleRate,n=an.frequencyBinCount,hz=sr/an.fftSize,s=0,i;
   an.getFloatTimeDomainData(LV.td);for(i=0;i<LV.td.length;i++)s+=LV.td[i]*LV.td[i];
   /* levels are judged against the track's own recent peak (it sinks slowly), so a mastered song that is loud
      all the way still has quiet and loud moments, and a quiet one still moves the picture */
   var db=20*Math.log10(Math.sqrt(s/LV.td.length)+1e-9),pk=LV.pk||(LV.pk={l:-30,b:[-40,-40,-40]});
   pk.l=Math.max(db,pk.l-dt*0.8);var loud=clamp((db-(pk.l-22))/22,0,1);
+  /* «Напряжение»: how far this moment stands above the track's own usual level (which follows rises slowly, so a
+     whole chorus stays bright, and falls back faster). Quick to flare, slower to cool, like a filament. */
+  if(db>-70){if(pk.m==null)pk.m=db;pk.m+=(db-pk.m)*Math.min(1,dt/(db>pk.m?45:12));}
+  var vt=pk.m==null?0:clamp((db-pk.m)/5,-1,1.5);
   an.getFloatFrequencyData(LV.fd);var bands=[0,0,0],cw=0,cm=0,flux=0,prev=LV.prevMag||(LV.prevMag=new Float32Array(n));
   for(i=1;i<n;i++){var f=i*hz;if(f>9000)break;var m=Math.pow(10,LV.fd[i]/20);if(!isFinite(m))m=0;
     if(f<160)bands[0]+=m*m;else if(f<2000)bands[1]+=m*m;else bands[2]+=m*m;
     if(f>100){cw+=f*m;cm+=m;}var d=m-prev[i];if(d>0&&f<4000)flux+=d;prev[i]=m;}
   var bd=bands.map(function(x,j){var v=10*Math.log10(x+1e-12);pk.b[j]=Math.max(v,pk.b[j]-dt*0.8);return clamp((v-(pk.b[j]-26))/26,0,1);});
   var cent=cm>0?clamp((Math.log2(cw/cm)-Math.log2(300))/(Math.log2(4500)-Math.log2(300)),0,1):e.cent;
+  go('volt',vt+0.45*e.kick,0.5,0.06);
   go('loud',loud,0.35,0.06);go('bass',bd[0],0.5,0.12);go('mid',bd[1],0.3,0.08);go('high',bd[2],0.4,0.1);
   if(loud>0.08)e.cent+=(cent-e.cent)*0.06;
   LV.flux=LV.flux*0.92+flux*0.08;if(flux>LV.flux*2.2&&loud>0.25&&e.kick<0.35)e.kick=1;else e.kick*=0.86;}
