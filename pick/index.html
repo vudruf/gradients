@@ -393,12 +393,12 @@ function makeRenderer(canvas,extra){
     gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);
     if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
     var u={};names.forEach(function(n){u[n]=gl.getUniformLocation(pr,n);});return {pr:pr,u:u};}
-  var P={
+  var FIN_N,PG=null;var P={
     base:prog(BASE_FS,['uRes','uN','uLab','uPt','uSoft','uSat','uWarp','uScale','uDens','uEvo','uBands','uOct','uIter','uWSeed',
       'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ','uView','uAsp','uXOct']),
-    fin:prog(FINAL_FS,['uBase','uRes','uGrain','uVig','uSeed','uGN','uGS','uGC','uGRefr','uGBevel','uGSpec','uGFrost','uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale','uGX','uGM'])
+    fin:prog(typeof FINAL_PLAIN_FS!=='undefined'?FINAL_PLAIN_FS:FINAL_FS,FIN_N=['uBase','uRes','uGrain','uVig','uSeed','uGN','uGS','uGC','uGRefr','uGBevel','uGSpec','uGFrost','uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale','uGX','uGM'])
   };
-  var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  function finGlass(){if(!PG)PG=prog(FINAL_FS,FIN_N);return PG;}var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   function makeTarget(w,h,type){
@@ -434,11 +434,11 @@ function makeRenderer(canvas,extra){
     var ME=mediumEff(M);gl.uniform1f(u.uMed,ME.med);gl.uniform1f(u.uVib,ME.vib);gl.uniform1f(u.uPersp,ME.persp);gl.uniform1f(u.uFocus,M.focus);gl.uniform1f(u.uRelief,M.relief);gl.uniform1f(u.uIrreg,M.irreg);
     gl.uniform1f(u.uSep,ME.sep);gl.uniform1f(u.uMeanL,ml[3]);gl.uniform1f(u.uStdL,ml[4]);gl.uniform1i(u.uShowZ,st._showZ?1:0);
     gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.useProgram(P.fin.pr);u=P.fin.u;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);var GU=glassUniforms(st,FA),FP=(GU.n>0&&!st._showZ)?finGlass():P.fin;gl.useProgram(FP.pr);u=FP.u;
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,baseT.t);
     gl.uniform1i(u.uBase,0);gl.uniform2f(u.uRes,w,h);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform2f(u.uFull,VW.fw,VW.fh);gl.uniform1f(u.uGSize,GS);gl.uniform1f(u.uGChroma,TX.gchroma||0);gl.uniform1f(u.uMott,TX.mott||0);gl.uniform1f(u.uMScale,TX.mscale||30);
     gl.uniform1f(u.uGrain,st._showZ?0:st.grain*GK);gl.uniform1f(u.uVig,st._showZ?0:st.vig);gl.uniform1f(u.uSeed,st.seed);
-    var GU=glassUniforms(st,FA);
+    
     gl.uniform1i(u.uGN,st._showZ?0:GU.n);gl.uniform4fv(u.uGS,GU.S);gl.uniform1fv(u.uGC,GU.C);var gx=GU.x||[0,1,1,0];gl.uniform4f(u.uGX,gx[0],gx[1],gx[2],gx[3]);gl.uniform1f(u.uGM,GU.mag==null?1:GU.mag);
     gl.uniform1f(u.uGRefr,GU.refr);gl.uniform1f(u.uGBevel,GU.bevel);gl.uniform1f(u.uGSpec,GU.spec);gl.uniform1f(u.uGFrost,GU.frost);
     gl.uniform1f(u.uGDisp,GU.disp);gl.uniform1f(u.uGK,GU.k);gl.uniform2f(u.uGLight,GU.lx,GU.ly);
@@ -702,6 +702,13 @@ NOISE,
 ' c+=(hash(fpx+17.17)+hash(fpx+41.41)-1.0)/255.0;',
 ' gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}'
 ].join('\n');
+/* the same final pass without any glass code (grain, vignette, mottling only): compiled at start instead of FINAL_FS */
+var FINAL_PLAIN_FS=(function(){
+  var head=FINAL_FS.slice(0,FINAL_FS.indexOf('float bandH(')),main=FINAL_FS.slice(FINAL_FS.indexOf('void main(){'));
+  var m2=main.replace(/ if\(uGN>0\)\{[\s\S]*?\}else c=texture2D\(uBase,uv\)\.rgb;/,' c=texture2D(uBase,uv).rgb;');
+  if(m2===main||/shadeA|HB\(|uGN>0/.test(m2))throw new Error('FINAL_PLAIN_FS: glass block not found');
+  return head+m2;
+})();
 var GLASS_TYPES={ribbons:1,folds:2,strands:3,waves:4};
 glassUniforms=function(st,asp){
   var G=st.glass||{},S=new Float32Array(24),C=new Float32Array(6);
@@ -1586,7 +1593,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-1345';
+var APP_VERSION='2026.12.19-1540';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
