@@ -1229,8 +1229,12 @@ function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2
     q.c=labToHex([clamp(l,0,0.985),L[1]*ck,L[2]*ck]);return q;});
   /* points on beats */
   var P=T.parts,nP=B.pts.length,room=MAXP-nP;
-  if(kick&&g.pts>0.12){var cnt=Math.round(1+4*g.pts);for(var j=0;j<cnt&&P.length<room;j++){var src=st.pts[((T.kc||0)*3+j)%nP],h=(T.pn=(T.pn||0)+1);
-      P.push({x:0.1+0.8*lvHash(h,1,1.3),y:0.1+0.8*lvHash(h,2,4.7),r:(0.05+0.08*g.pts)*(0.8+0.4*lvHash(h,3,9.1)),c:src.c,age:0,life:0.3+0.6*g.rel});}}
+  /* a point flashes as a burst of saturation of the colour already there: the hue of the nearest spot, its chroma
+     raised, its lightness kept in the middle — never a dark or a white blot */
+  if(kick&&g.pts>0.12){var cnt=Math.round(1+4*g.pts);for(var j=0;j<cnt&&P.length<room;j++){var h=(T.pn=(T.pn||0)+1),px=0.1+0.8*lvHash(h,1,1.3),py=0.1+0.8*lvHash(h,2,4.7),near=st.pts[0],nd=9;
+      st.pts.forEach(function(q){var d=Math.hypot((q.x-px)*asp,q.y-py)/(q.r||0.3);if(d<nd){nd=d;near=q;}});
+      var Ln=hexToOklab(near.c),Cn=Math.hypot(Ln[1],Ln[2]),hu=Math.atan2(Ln[2],Ln[1]),Cx=Math.max(0.11,Math.min(0.3,Cn*1.9)),Lx=clamp(Ln[0],0.5,0.78);
+      P.push({x:px,y:py,r:(0.05+0.08*g.pts)*(0.8+0.4*lvHash(h,3,9.1)),c:labToHex([Lx,Cx*Math.cos(hu),Cx*Math.sin(hu)]),age:0,life:0.3+0.6*g.rel});}}
   T.parts=P.filter(function(q){q.age+=dt;return q.age<q.life;});
   T.parts.forEach(function(q){var u=q.age/q.life,fa=u<0.12?u/0.12:Math.pow(1-(u-0.12)/0.88,1.5);st.pts.push({x:q.x,y:q.y,r:q.r,a:Math.max(0.001,fa),c:q.c});});
   st.soft=(B.soft||2)*(1+2*g.focus*E);
@@ -2131,7 +2135,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0321';
+var APP_VERSION='2026.12.20-0332';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
