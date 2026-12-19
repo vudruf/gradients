@@ -764,7 +764,7 @@ var RECIPE_FAVS=[{"g":{"c":{"hue":0.668,"contrast":0.515,"sat":0.426,"soft":0.65
    The user marks the tiles that "feel the music". Tracks are picked on the device and never leave it: the app
    cuts characteristic excerpts itself (a rise, a dense part, a fall, a rhythmic part) and keeps only those.
    Sound features are computed once, offline, so every tile and every repeat sees exactly the same numbers. */
-var SND={ex:[],db:null,ac:null,src:null,gain:null,t0:0,dur:1,cur:null,tiles:[],cvs:[],raf:0,last:0,iv:[],scale:1.5,page:null,
+var SND={rs:[],ex:[],db:null,ac:null,src:null,gain:null,t0:0,dur:1,cur:null,tiles:[],cvs:[],raf:0,last:0,iv:[],scale:1.5,page:null,
   solo:-1,loaded:false,busy:false,B:null,tw:60,th:130,tStart:0,win:null};
 var S_LEN=12,S_FPS=30,S_PAGES=12,S_NF=7;
 var S_KINDS=[
@@ -942,14 +942,16 @@ function sndLayout(){var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('sGridWrap'),cs=ge
   var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);if(3*h+2*gap>H){h=Math.floor((H-2*gap)/3);w=Math.floor(h*ar);}
   SND.tw=Math.max(30,w);SND.th=Math.max(60,h);$('sGrid').style.gridTemplateColumns='repeat(3,'+SND.tw+'px)';
   document.querySelectorAll('#sGrid .tile').forEach(function(t){t.style.width=SND.tw+'px';t.style.height=SND.th+'px';});}
-function sndBuildGrid(){var g=$('sGrid');if(g.children.length===PER){sndLayout();return;}g.innerHTML='';SND.cvs=[];
+/* Safari shows only the first of several copies taken from one WebGL canvas in the same frame (only the first tile
+   moved on the iPhone), so every tile draws with its own small WebGL context, and nothing is copied */
+function sndBuildGrid(){var g=$('sGrid');if(g.children.length===PER&&SND.rs.length){sndLayout();return;}g.innerHTML='';SND.cvs=[];SND.rs=[];
   for(var i=0;i<PER;i++){(function(i){var d=document.createElement('div');d.className='tile';d.innerHTML='<canvas></canvas><span class="ck">✓</span>';
     var hold=0,held=false;
     d.addEventListener('touchstart',function(){held=false;hold=setTimeout(function(){held=true;sndSolo(i);},480);},{passive:true});
     ['touchend','touchmove','touchcancel'].forEach(function(n){d.addEventListener(n,function(){clearTimeout(hold);},{passive:true});});
     d.addEventListener('dblclick',function(){sndSolo(i);});
     d.addEventListener('click',function(){if(Date.now()-(SND.woke||0)<700)return;sndAC();if(held){held=false;return;}if(!SND.page)return;SND.page.sel[i]=!SND.page.sel[i];sndUI();});
-    g.appendChild(d);SND.cvs.push(d.firstChild);})(i);}
+    g.appendChild(d);SND.cvs.push(d.firstChild);var r=null;try{r=makeRenderer(d.firstChild,{preserveDrawingBuffer:false});}catch(e){}SND.rs.push(r);})(i);}
   sndLayout();}
 function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0;
   document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]);if(on)n++;t.classList.toggle('sel',on);});
@@ -968,8 +970,7 @@ function sndFrame(now){SND.raf=requestAnimationFrame(sndFrame);if(document.hidde
     try{R.draw(sndTileState(T,SND.B,t,dt,e),pw,ph);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}cv.getContext('2d').drawImage(glc,0,0);}catch(err){}
     return;}
   var tw=Math.max(2,Math.round(SND.tw*SND.scale)),th=Math.max(2,Math.round(SND.th*SND.scale));
-  SND.tiles.forEach(function(T,i){var cv2=SND.cvs[i];if(!cv2)return;
-    try{R.draw(sndTileState(T,SND.B,t,dt,e),tw,th);if(cv2.width!==tw||cv2.height!==th){cv2.width=tw;cv2.height=th;}cv2.getContext('2d').drawImage(glc,0,0);}catch(err){}});
+  SND.tiles.forEach(function(T,i){var r=SND.rs[i];if(!r)return;try{r.draw(sndTileState(T,SND.B,t,dt,e),tw,th);}catch(err){}});
   if(SND.iv.length>=20){var m=SND.iv.reduce(function(a,b){return a+b;},0)/SND.iv.length;
     if(m>46&&SND.scale>0.6){SND.scale=Math.max(0.6,SND.scale*0.88);SND.iv=[];}else if(m<36&&SND.scale<cap){SND.scale=Math.min(cap,SND.scale*1.06);SND.iv=[];}}}
 function sndResume(){var S=sndStore();sndUI();if(!SND.ex.length){SND.B=null;sndStop();return;}
@@ -977,7 +978,8 @@ function sndResume(){var S=sndStore();sndUI();if(!SND.ex.length){SND.B=null;sndS
 function sndOpen(){sndBuildGrid();SND.scale=Math.min(SND.scale,Math.min(dpr3(),2));
   if(!SND.loaded){SND.loaded=true;sndDbAll().then(function(a){SND.ex=a;sndResume();}).catch(function(){SND.ex=[];sndResume();});}else sndResume();
   if(!SND.raf)SND.raf=requestAnimationFrame(sndFrame);}
-function sndClose(){sndStop();SND.solo=-1;if(SND.raf){cancelAnimationFrame(SND.raf);SND.raf=0;}var f=$('sFull');if(f)f.classList.remove('on');}
+function sndClose(){sndStop();SND.solo=-1;
+  SND.rs.forEach(function(r){try{var x=r&&r.gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();}catch(e){}});SND.rs=[];var g=$('sGrid');if(g)g.innerHTML='';if(SND.raf){cancelAnimationFrame(SND.raf);SND.raf=0;}var f=$('sFull');if(f)f.classList.remove('on');}
 /* what the marks say so far */
 function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){return k.id;}).concat(['ctrl']).map(function(id){var n=S.shown[id]||0,l=S.liked[id]||0;return {id:id,n:n,l:l,r:n?l/n:-1};})
     .sort(function(a,b){return b.r-a.r;}),tracks={};SND.ex.forEach(function(x){tracks[x.track]=1;});
@@ -1864,7 +1866,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0116';
+var APP_VERSION='2026.12.20-0125';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
