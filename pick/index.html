@@ -82,7 +82,7 @@ html,body{height:100%}
 #sSum{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.94);display:none;z-index:6;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 26px) 16px 30px}#sSum.on{display:block}
 #sSumBox{max-width:520px;margin:0 auto}#sSumBox h3{margin:0 0 6px;font-size:19px}#sSumBox p{line-height:1.4;margin:10px 0}
 .sRow{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.07)}.sRow span{flex:1.6}.sRow i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sRow b{display:block;height:100%;background:#0a84ff}.sRow em{width:84px;text-align:right;font-style:normal;color:#9a9a9f}.sRow.ctl span{color:#ff9f0a}.sRow.ctl b{background:#ff9f0a}
-#sFull{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);background:#000;display:none;z-index:25}#sFull.on{display:block}#sFullCv{position:absolute;display:block}
+#sFull{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);background:#000;display:none;z-index:25}#sFull.on{display:block}#sFullIdx{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 14px);text-align:center;font-size:13px;color:rgba(255,255,255,.75);text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}#sFullCv{position:absolute;display:block}
 #recipe.on{display:flex}
 #rTop{display:flex;align-items:center;gap:10px;min-height:40px}#rTop b{font-size:17px}#rTop .muted{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rGridWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 0}
@@ -165,7 +165,7 @@ body.live #lvBtns{display:flex}
     <div class="muted" id="sHint">Тап — чувствует музыку. Двойной тап — точно не то. Удержание — на весь экран.</div></div>
   <div id="sSum"><div id="sSumBox"></div></div>
 </div>
-<div id="sFull"><canvas id="sFullCv"></canvas></div>
+<div id="sFull"><canvas id="sFullCv"></canvas><div id="sFullIdx"></div></div>
 <div id="rFull">
   <canvas id="rfCv"></canvas>
   <div id="rfTop"><span id="rfIdx">1 / 9</span><span id="rfHint">← листайте → · тап прячет шкалы · щипок — масштаб</span><button class="btn" id="rfClose">Готово</button></div>
@@ -1008,7 +1008,8 @@ function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0;
   $('sInfo').textContent=ex?('серия '+S.series+' · '+(S.page+1)+' из '+S_PAGES+' · '+(S_EXN[ex.kind]||'')+' · '+ex.track):'';
   $('sNext').textContent=n?('Отмечено '+n+' — дальше'):(nx?'Дальше':'Ни одна — дальше');
   $('sEmpty').classList.toggle('on',!SND.ex.length||SND.busy);$('sEmpty').classList.toggle('busy',!!SND.busy);}
-function sndSolo(i){if(!SND.page||!SND.B)return;SND.solo=i;$('sFull').classList.add('on');}
+function sndSolo(i){if(!SND.page||!SND.B)return;SND.solo=i;SND.soloArm=false;$('sFull').classList.add('on');sndSoloMark();}
+function sndSoloMark(){var P=SND.page,i=SND.solo;if(!P||i<0)return;$('sFullIdx').textContent=(i+1)+' / '+PER+(P.sel[i]?'  ✓':'')+(P.rej&&P.rej[i]?'  ✕':'');}
 function sndSoloFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,el=$('sFull'),W=el.clientWidth,H=el.clientHeight,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h,x:(W-w)/2,y:(H-h)/2};}
 function sndFrame(now){SND.raf=requestAnimationFrame(sndFrame);if(document.hidden||store.screen!=='snd'||!SND.B||!R||SND.busy)return;
   if(now-SND.last<31)return;var dt=SND.last?Math.min(0.1,(now-SND.last)/1000):0.033;if(SND.last){SND.iv.push(now-SND.last);if(SND.iv.length>20)SND.iv.shift();}SND.last=now;
@@ -1048,7 +1049,16 @@ function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){ret
   ['sFile','sFile2'].forEach(function(id){var el=$(id);el.addEventListener('click',function(){sndAC();});
     el.addEventListener('change',function(){var f=this.files;if(f&&f.length)sndImportFiles(f);this.value='';});});
   $('snd').addEventListener('pointerdown',function(e){if(SND.ac&&SND.ac.state!=='running'&&SND.ex.length&&!e.target.closest('#sTop,#sCtl,#sSum,#sEmpty')){SND.woke=Date.now();sndAC();}},true);
-  $('sFull').addEventListener('click',function(){SND.solo=-1;$('sFull').classList.remove('on');SND.last=0;});
+  /* full screen: tap on the left third — previous tile, right third — next, middle — back to the grid */
+  /* a tap on the full-screen picture counts only if it began there: the release of the long press that opened it
+     also produces a mouse click, which must not flip the picture */
+  document.addEventListener('touchend',function(){SND.lastTouch=Date.now();},{passive:true,capture:true});
+  $('sFull').addEventListener('touchstart',function(){SND.soloArm=true;},{passive:true});
+  $('sFull').addEventListener('mousedown',function(){if(Date.now()-(SND.lastTouch||0)>800)SND.soloArm=true;});
+  $('sFull').addEventListener('click',function(ev){if(!SND.soloArm)return;   /* the click that ends the long press opening it */
+    var w=$('sFull').clientWidth||1,x=ev.clientX/w;
+    if(x<0.35||x>0.65){SND.solo=(SND.solo+(x<0.35?PER-1:1))%PER;SND.last=0;sndSoloMark();return;}
+    SND.solo=-1;$('sFull').classList.remove('on');SND.last=0;});
   document.addEventListener('visibilitychange',function(){if(document.hidden&&SND.ac&&store&&store.screen==='snd'){try{SND.ac.suspend();}catch(e){}}});
 })();
 
@@ -1916,7 +1926,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0209';
+var APP_VERSION='2026.12.20-0251';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
