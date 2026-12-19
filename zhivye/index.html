@@ -1586,7 +1586,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.19-1333';
+var APP_VERSION='2026.12.19-1345';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -1893,7 +1893,7 @@ function liveUiTimer(){clearTimeout(LV.uiT);LV.uiT=setTimeout(function(){documen
 /* --- the picture of this moment: the chosen variant, pushed by the sound, then breathing --- */
 function liveBase(){var r=wallSettings(),e=LV.env,a1=r.a1,a2=r.a2,heard=LV.mic||LV.track;
   /* the music no longer pushes towards Драма (that is where the blacks came from); it moves the hue instead */
-  if(heard){a2=clamp(a2+(e.cent-0.45)*0.5,-1,1);}
+  /* the sound leaves Драма/Чисто and Цвет/Свет alone: those belong to the fingers */
   var key=[r.page,r.i,a1.toFixed(2),a2.toFixed(2),r.hueOff,r.pal,store.fmt].join('|');
   if(key!==LV.baseKey){var q={};for(var k in r)q[k]=r[k];q.a1=a1;q.a2=a2;
     if(!WL.ord||WL.ordSeed!==r.page){WL.ord=parentOrder(r.page);WL.ordSeed=r.page;}
@@ -1934,6 +1934,7 @@ function liveMove(B,t,dt){var e=LV.env,heard=!!(LV.mic||LV.track),energy=heard?c
     m.dx+=m.vx*dt/asp;m.dy+=m.vy*dt;
     m.dx=clamp(p.x+m.dx,-0.15,1.15)-p.x;m.dy=clamp(p.y+m.dy,-0.1,1.1)-p.y;});
   return P;}
+function bnd0(i){var e=LV.env;return [e.bass,e.mid,e.high][i%3];}
 function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[k];
   st.flow={};for(k in B.flow)st.flow[k]=B.flow[k];
   /* the music walks along the hue strip: a brighter sound turns the colours one way, a darker one the other,
@@ -1949,15 +1950,25 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[
   st.pts=P.map(function(o,i){var p=o.p,m=o.m,q={};for(var k in p)q[k]=p[k];
     q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1;
-    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick+0.42*Vp):(1+0.09*wob+0.08*Vp));
-    var L=hexToOklab(p.c),l=L[0];if(l<0.36)l=0.36-(0.36-l)*0.5;   /* careful with black: the darkest colours are lifted, never pure black */
+    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick):(1+0.09*wob+(heard?0.16*(bnd0(i)-0.5):0)));
+    var L=hexToOklab(p.c),l=L[0];if(l<0.3)l=0.3-(0.3-l)*0.6;   /* careful with black: the darkest colours are lifted, never pure black */
     /* the lamp: more voltage → everything glows brighter and richer, the light itself swells and whitens;
        less → a slight dimming (never towards black) */
-    var up=o.br?0.5:0.15,ck=(1+0.4*Math.min(Vp,0.8))*(o.br?1-0.55*clamp(Vp-0.5,0,1):1-0.2*clamp(Vp-0.9,0,1));
-    l=l+Vp*up*(1-l)-Vn*0.07*l;
+    /* «напряжение» is saturation, not light: more energy → richer colour, less → a little paler. Each colour also
+       listens to its own band (low / middle / high), so neighbours swell and fade against each other. */
+    var bnd=heard?[e.bass,e.mid,e.high][i%3]:0.5,ck=clamp(1+0.45*Vp-0.2*Vn+0.5*(bnd-0.5),0.6,1.9);
     q.c=labToHex([clamp(l,0,0.985),(L[1]*ca-L[2]*sa)*ck,(L[1]*sa+L[2]*ca)*ck]);return q;});
-  st.vig=(B.vig||0)*0.5;
-  LV.evoT+=dt*0.09*(1+3*e.mid+2*kick);st.flow.evo=LV.evo0+LV.evoT;
+  st.vig=(B.vig||0)*0.7;
+  /* the many small points: the swirls and fractal flows of the first generator. With sound they are always there,
+     and the sound drives them — energy stirs them harder, highs make them finer, mids and beats move them on. */
+  if(heard){var fl=LV.fl||(LV.fl={w:0,d:0}),tw=clamp(0.38+0.3*Vp+0.25*e.loud,0,0.95),td=clamp(0.3+0.4*e.high,0,0.8);
+    fl.w+=(tw-fl.w)*Math.min(1,dt/0.5);fl.d+=(td-fl.d)*Math.min(1,dt/0.7);
+    st.flow.warp=Math.max(B.flow.warp||0,fl.w);st.flow.dens=Math.max(B.flow.dens||0,fl.d);
+    /* pictures chosen without flows get the kind you liked (fine, banded); highs make the grain of the swirls finer */
+    fl.s=(fl.s||0)+(e.high-(fl.s||0))*Math.min(1,dt/0.8);
+    if(!(B.flow.warp>0)){st.flow.scale=2.1+1.3*fl.s;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}else st.flow.scale=(B.flow.scale||1)*(1+0.35*fl.s);}
+  else if(LV.fl){if(!(B.flow.warp>0)){st.flow.scale=2.1;st.flow.bands=0.62;}LV.fl.w*=0.95;LV.fl.d*=0.95;st.flow.warp=Math.max(B.flow.warp||0,LV.fl.w);st.flow.dens=Math.max(B.flow.dens||0,LV.fl.d);}
+  LV.evoT+=dt*0.09*(1+3*e.mid+2*kick+2.5*Vp);st.flow.evo=LV.evo0+LV.evoT;
   st.grain=B.grain*(1+1.6*e.high);
   return st;}
 function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV.lr)return;
