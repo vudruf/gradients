@@ -81,7 +81,7 @@ html,body{height:100%}
 #sHint{text-align:center;font-size:12px}
 #sSum{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.94);display:none;z-index:6;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 26px) 16px 30px}#sSum.on{display:block}
 #sSumBox{max-width:520px;margin:0 auto}#sSumBox h3{margin:0 0 6px;font-size:19px}#sSumBox p{line-height:1.4;margin:10px 0}
-.sRow{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.07)}.sRow span{flex:1.6}.sRow i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sRow b{display:block;height:100%;background:#0a84ff}.sRow em{width:58px;text-align:right;font-style:normal;color:#9a9a9f}.sRow.ctl span{color:#ff9f0a}.sRow.ctl b{background:#ff9f0a}
+.sRow{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.07)}.sRow span{flex:1.6}.sRow i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.sRow b{display:block;height:100%;background:#0a84ff}.sRow em{width:84px;text-align:right;font-style:normal;color:#9a9a9f}.sRow.ctl span{color:#ff9f0a}.sRow.ctl b{background:#ff9f0a}
 #sFull{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);background:#000;display:none;z-index:25}#sFull.on{display:block}#sFullCv{position:absolute;display:block}
 #recipe.on{display:flex}
 #rTop{display:flex;align-items:center;gap:10px;min-height:40px}#rTop b{font-size:17px}#rTop .muted{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -162,7 +162,7 @@ body.live #lvBtns{display:flex}
   </div>
   <div id="sCtl"><div id="sProg"><i id="sBar"></i></div>
     <div class="rRow"><button class="btn" id="sSumBtn">Итоги</button><button class="btn primary" id="sNext" style="flex:1">Ни одна — дальше</button></div>
-    <div class="muted" id="sHint">Отметьте плитки, которые чувствуют музыку. Удержание плитки — на весь экран.</div></div>
+    <div class="muted" id="sHint">Тап — чувствует музыку. Двойной тап — точно не то. Удержание — на весь экран.</div></div>
   <div id="sSum"><div id="sSumBox"></div></div>
 </div>
 <div id="sFull"><canvas id="sFullCv"></canvas></div>
@@ -264,7 +264,7 @@ var BASE_FS=[
 'precision highp float;',
 '#define MAXP 12',
 'uniform vec2 uRes;uniform int uN;uniform vec3 uLab[MAXP];uniform vec4 uPt[MAXP];',
-'uniform float uSoft,uSat;uniform vec4 uView;uniform float uAsp,uXOct;',
+'uniform float uSoft,uSat;uniform vec4 uView;uniform float uAsp,uXOct,uKeepC;',
 'uniform float uWarp,uScale,uDens,uEvo,uBands;uniform int uOct,uIter;uniform vec2 uWSeed;',
 'uniform float uMed,uFocus,uRelief,uIrreg,uMeanL,uStdL,uSep,uVib,uPersp;uniform int uShowZ;',
 NOISE,
@@ -275,9 +275,10 @@ NOISE,
 ' for(int k=0;k<3;k++){if(k>=uIter)break;float fk=float(k);vec2 e=evo*vec2(0.11,0.07)*(fk+0.35);',
 '  w=vec2(fbmL(p+4.0*w+vec2(1.7,9.2)*(fk+1.0)+e,oc),fbmL(p+4.0*w+vec2(8.3,2.8)*(fk+1.0)-e,oc));}',
 ' return w;}',
-'vec3 blendPts(vec2 uv,float asp,float soft){vec3 acc=vec3(0.0);float ws=0.0;',
+'vec3 blendPts(vec2 uv,float asp,float soft){vec3 acc=vec3(0.0);float ws=0.0,cs=0.0;',
 ' for(int i=0;i<MAXP;i++){if(i>=uN)break;vec2 d=(uv-uPt[i].xy)*vec2(asp,1.0);float r=uPt[i].z;',
-'  float w=pow(1.0+dot(d,d)/(r*r),-soft)*uPt[i].w*uPt[i].w;acc+=w*uLab[i];ws+=w;}',
+'  float w=pow(1.0+dot(d,d)/(r*r),-soft)*uPt[i].w*uPt[i].w;acc+=w*uLab[i];ws+=w;cs+=w*length(uLab[i].yz);}',
+' vec3 o=acc/max(ws,1e-6);if(uKeepC>0.0){float c=length(o.yz),tc=cs/max(ws,1e-6);o.yz*=mix(1.0,min(tc/max(c,1e-4),3.0),uKeepC);}return o;',
 ' return acc/max(ws,1e-6);}',
 'vec3 lab2lin(vec3 c){',
 ' float l_=c.x+0.3963377774*c.y+0.2158037573*c.z;',
@@ -422,7 +423,7 @@ function makeRenderer(canvas,extra){
     var u={};names.forEach(function(n){u[n]=gl.getUniformLocation(pr,n);});return {pr:pr,u:u};}
   var FIN_N,PG=null;var P={
     base:prog(BASE_FS,['uRes','uN','uLab','uPt','uSoft','uSat','uWarp','uScale','uDens','uEvo','uBands','uOct','uIter','uWSeed',
-      'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ','uView','uAsp','uXOct']),
+      'uMed','uFocus','uRelief','uIrreg','uMeanL','uStdL','uSep','uVib','uPersp','uShowZ','uView','uAsp','uXOct','uKeepC']),
     fin:prog(typeof FINAL_PLAIN_FS!=='undefined'?FINAL_PLAIN_FS:FINAL_FS,FIN_N=['uBase','uRes','uGrain','uVig','uSeed','uGN','uGS','uGC','uGRefr','uGBevel','uGSpec','uGFrost','uGDisp','uGK','uGLight','uView','uFull','uGSize','uGChroma','uMott','uMScale','uGX','uGM'])
   };
   function finGlass(){if(!PG)PG=prog(FINAL_FS,FIN_N);return PG;}var buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -453,7 +454,7 @@ function makeRenderer(canvas,extra){
       lab[i*3]=L[0];lab[i*3+1]=L[1];lab[i*3+2]=L[2];
       pt[i*4]=p.x;pt[i*4+1]=p.y;pt[i*4+2]=p.r;pt[i*4+3]=(p.a==null?1:p.a);}
     gl.uniform2f(u.uRes,w,h);gl.uniform1i(u.uN,n);gl.uniform4f(u.uView,VW.x,VW.y,VW.w,VW.h);gl.uniform1f(u.uAsp,FA);gl.uniform1f(u.uXOct,(TX.xdet||0)*3*Math.max(0,Math.min(1,Math.log2(VW.fh/700)/1.9)));gl.uniform3fv(u.uLab,lab);gl.uniform4fv(u.uPt,pt);
-    gl.uniform1f(u.uSoft,st.soft);gl.uniform1f(u.uSat,st.sat);
+    gl.uniform1f(u.uSoft,st.soft);gl.uniform1f(u.uKeepC,st.keepC||0);gl.uniform1f(u.uSat,st.sat);
     gl.uniform1f(u.uWarp,F.warp);gl.uniform1f(u.uScale,F.scale);gl.uniform1f(u.uDens,F.dens);gl.uniform1f(u.uEvo,F.evo);
     gl.uniform1f(u.uBands,F.bands);gl.uniform1i(u.uOct,Math.round(F.oct));gl.uniform1i(u.uIter,Math.round(F.iter));
     gl.uniform2f(u.uWSeed,F.seed*37.3,F.seed*61.7);
@@ -767,23 +768,36 @@ var RECIPE_FAVS=[{"g":{"c":{"hue":0.668,"contrast":0.515,"sat":0.426,"soft":0.65
 var SND={rs:[],ex:[],db:null,ac:null,src:null,gain:null,t0:0,dur:1,cur:null,tiles:[],cvs:[],raf:0,last:0,iv:[],scale:1.5,page:null,
   solo:-1,loaded:false,busy:false,B:null,tw:60,th:130,tStart:0,win:null};
 var S_LEN=12,S_FPS=30,S_PAGES=12,S_NF=7;
+/* generation 2 (20.12): kept the links that were felt in the first 64 pages, dropped the ones never felt
+   (beats → pushes, highs → grain, energy → speed of spots / of flows, bass → scale, bands → neighbours),
+   added families that differ from "lighter" and "richer": colour without white, form, rhythm, melody */
 var S_KINDS=[
- {id:'sat',n:'энергия → насыщенность'},
- {id:'bands',n:'полосы звука → насыщенность соседних пятен'},
- {id:'hue',n:'тембр → оттенок'},
- {id:'sw',n:'энергия → сила завихрений'},
- {id:'evo',n:'энергия → скорость течений'},
- {id:'fine',n:'верха → мелкость завихрений'},
- {id:'spd',n:'энергия → скорость пятен'},
- {id:'push',n:'удары → толчки пятен'},
  {id:'pulse',n:'удары → пульс размеров'},
  {id:'bass',n:'бас → светлое пятно'},
- {id:'zoom',n:'бас → масштаб картинки'},
- {id:'lamp',n:'энергия → яркость'},
- {id:'grain',n:'верха → зерно'}];
+ {id:'sat',n:'энергия → насыщенность'},
+ {id:'lamp',n:'энергия → яркость (белеет)'},
+ {id:'sw',n:'энергия → сила завихрений'},
+ {id:'fine',n:'верха → мелкость завихрений'},
+ {id:'hue',n:'тембр → оттенок'},
+ {id:'glow',n:'энергия → цветное свечение (без белого)'},
+ {id:'contr',n:'энергия → контраст между пятнами'},
+ {id:'comp',n:'удары → вспышка противоположного цвета'},
+ {id:'focus',n:'энергия → резкость пятен'},
+ {id:'spawn',n:'удары → новые мелкие точки'},
+ {id:'tempo',n:'темп → дыхание в такт'},
+ {id:'step',n:'темп → движение шагами на долю'},
+ {id:'pitch',n:'высота звука → светлое пятно вверх-вниз'}];
+/* beat period and phase of an excerpt, from its own beats (autocorrelation over 0.33–1 s) */
+function sndTempo(ex){if(ex.bp)return;var F=ex.feat,n=ex.frames,o=new Float32Array(n),i,L,best=15,bv=-1;
+  for(i=1;i<n;i++){var a=F[i*S_NF+6]-F[(i-1)*S_NF+6],b=F[i*S_NF+1]-F[(i-1)*S_NF+1];o[i]=Math.max(0,a)+Math.max(0,b)*0.5;}
+  for(L=10;L<=30;L++){var v=0;for(i=L;i<n;i++)v+=o[i]*o[i-L];v/=(n-L);if(v>bv){bv=v;best=L;}}
+  var bo=0,bs=-1;for(var off=0;off<best;off++){var sm=0;for(i=off;i<n;i+=best)sm+=o[i];if(sm>bs){bs=sm;bo=off;}}
+  ex.bp=best/S_FPS;ex.ph=bo/S_FPS;}
 var S_EXN={rise:'взрыв',dense:'плотно',fall:'спад',beat:'ритм',whole:'целиком'};
 function sndKindName(id){if(id==='ctrl')return 'контроль: без реакции';var k=S_KINDS.filter(function(x){return x.id===id;})[0];return k?k.n:id;}
-function sndStore(){if(!store.snd)store.snd={v:1,series:1,page:0,log:[],shown:{},liked:{},order:[],cur:null};return store.snd;}
+function sndStore(){if(!store.snd)store.snd={v:2,series:1,page:0,log:[],shown:{},liked:{},rej:{},order:[],cur:null};var S=store.snd;
+  if((S.v||1)<2){S.gen1={shown:S.shown,liked:S.liked,pages:S.log.length};S.shown={};S.liked={};S.rej={};S.v=2;S.series=1;S.page=0;S.cur=null;}
+  if(!S.rej)S.rej={};return S;}
 
 /* --- storage of excerpts: IndexedDB on this device only --- */
 function sndDb(){return new Promise(function(res,rej){if(SND.db)return res(SND.db);var q;try{q=indexedDB.open('gradsnd',1);}catch(e){return rej(e);}
@@ -881,32 +895,41 @@ function sndEnv(){var ex=SND.cur;if(!ex||!sndLive())return S_ZERO;var o=Math.min
 function sndBase(seed,pi){var r=JSON.parse(JSON.stringify(recipeSettings())),b=recipeState(r,seed,pi%RECIPE_FAVS.length).st,bi=0,bl=-1;
   b.pts.forEach(function(p,i){var L=Lof(p);if(L>bl){bl=L;bi=i;}});b._bright=bi;return b;}
 function sndTileState(T,B,t,dt,e){var k=T.kind,E=clamp(0.5*e.loud+0.5*clamp(e.volt,0,1),0,1),Vp=Math.max(0,e.volt),Vn=Math.max(0,-e.volt),
-    f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,G=0.034*(k==='spd'?1+3.5*E:1),   /* every tile visibly alive; the link adds on top */
-    push=k==='push'&&e.kick>(T.k0||0)+0.3,a;T.k0=e.kick;
+    f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,bt=Math.exp(-bph*5),
+    G=0.034*(k==='step'?0.12+2.6*bt:1),   /* every tile visibly alive; the link adds on top */
+    a;if(e.kick>(T.k0||0)+0.3)T.kc=(T.kc||0)+1;T.k0=e.kick;
   var st={};for(a in B)st[a]=B[a];st.flow={};for(a in B.flow)st.flow[a]=B.flow[a];
-  var zoom=k==='zoom'?1+0.14*e.bass:1,rot=(k==='hue'?140*e.cent:0)*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot);
+  var rot=(k==='hue'?140*e.cent:0)*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),mL=0;
+  if(k==='contr'){B.pts.forEach(function(p){mL+=Lof(p);});mL/=B.pts.length;}
   st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===B._bright;
     var X=(p.x+m.dx)*asp,Y=p.y+m.dy,g=G*(br?0.5:1)*(0.75+0.5*m.s),c=lvCurl(X*2.2+m.s*13,Y*2.2,z+m.s*0.3),al=Math.min(1,dt*1.3);
     m.vx+=(c[0]*g-m.vx)*al;m.vy+=(c[1]*g-m.vy)*al;
     var DX=m.dx*asp,DY=m.dy,dl=Math.hypot(DX,DY),Rr=br?0.1:0.17;if(dl>Rr){var sp=(dl-Rr)*3*dt/dl;m.vx-=DX*sp;m.vy-=DY*sp;}
     m.vx-=DX*0.02*dt;m.vy-=DY*0.02*dt;
-    if(push){var an=6.283*lvHash(i,t,7.1);m.vx+=Math.cos(an)*0.035;m.vy+=Math.sin(an)*0.035;}
     m.dx+=m.vx*dt/asp;m.dy+=m.vy*dt;
     var q={},kk;for(kk in p)q[kk]=p[kk];
-    q.x=0.5+(p.x+m.dx-0.5)*zoom;q.y=0.5+(p.y+m.dy-0.5)*zoom;
+    q.x=p.x+m.dx;q.y=p.y+m.dy;if(k==='pitch'&&br)q.y=clamp(q.y-0.22*e.cent,0.02,0.98);
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1,rr=p.r*(1+(br?0.1:0.09)*wob);
-    if(k==='pulse')rr*=1+0.4*e.kick;if(k==='bass'&&br)rr*=1+0.7*e.bass;if(k==='zoom')rr*=1+0.25*e.bass;
+    if(k==='pulse')rr*=1+0.4*e.kick;if(k==='bass'&&br)rr*=1+0.7*e.bass;
+    if(k==='tempo')rr*=1+0.3*Math.pow(Math.max(0,Math.cos(6.283*bph)),3)*(0.4+0.6*E);
     q.r=rr;
-    var L=hexToOklab(p.c),l=L[0],ck=1;
+    var L=hexToOklab(p.c),l=L[0],ck=1,rp=0;
     if(k==='sat')ck=clamp(1+1.3*Vp-0.5*Vn,0.3,2.8);
     if(k==='bands')ck=clamp(1+2*([e.bass,e.mid,e.high][i%3]-0.45),0.25,2.8);
     if(k==='lamp')l=l+Vp*(br?0.6:0.35)*(1-l);
-    q.c=labToHex([clamp(l,0,0.985),(L[1]*ca-L[2]*sa)*ck,(L[1]*sa+L[2]*ca)*ck]);return q;});
+    if(k==='glow'){l=l+Vp*0.16*(1-l);ck=1+0.9*Vp;}
+    if(k==='contr'){var g=1+1.3*E;l=clamp(mL+(l-mL)*g,0.08,0.95);ck=0.85+0.5*E;}
+    if(k==='comp'&&i%2===0)rp=Math.PI*Math.min(1,e.kick*1.1);
+    var c2=Math.cos(rot+rp),s2=Math.sin(rot+rp);
+    q.c=labToHex([clamp(l,0,0.985),(L[1]*c2-L[2]*s2)*ck,(L[1]*s2+L[2]*c2)*ck]);return q;});
+  if(k==='spawn'&&e.kick>0.04){var nP=B.pts.length,add=Math.min(3,12-nP);for(var j=0;j<add;j++){var src=st.pts[(T.kc*3+j)%nP],q2={},kk2;for(kk2 in src)q2[kk2]=src[kk2];
+      q2.x=0.1+0.8*lvHash(T.kc,j,1.3);q2.y=0.1+0.8*lvHash(T.kc,j,4.7);q2.r=0.07+0.04*lvHash(T.kc,j,9.1);q2.a=Math.min(1,e.kick*1.2);st.pts.push(q2);}}
+  if(k==='focus')st.soft=(B.soft||2)*(1+1.4*E);
+  st.keepC=1;
   var w0=B.flow.warp||0;
   if(k==='sw'){if(w0>0)st.flow.warp=clamp(w0*(0.3+1.4*E),0,0.95);else{st.flow.warp=0.75*E;st.flow.dens=0.3*E;st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}}
   if(k==='fine'&&w0>0)st.flow.scale=(B.flow.scale||1.5)*(1+2.6*e.high);
   T.evoT=(T.evoT||0)+dt*0.14*(k==='evo'?1+7*E:1);st.flow.evo=(B.flow.evo||0)+T.evoT;
-  if(k==='grain')st.grain=(B.grain||0.12)*(1+10*e.high);
   return st;}
 
 /* --- pages --- */
@@ -925,15 +948,15 @@ function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex){S.c
   if(SND.B&&c.fl&&!((SND.B.flow.warp||0)>0)){SND.B.flow.warp=0.42;SND.B.flow.dens=Math.max(SND.B.flow.dens||0,0.2);SND.B.flow.scale=2.1;SND.B.flow.bands=0.62;SND.B.flow.oct=5;SND.B.flow.iter=2;}
   if(SND.B&&!c.fl){SND.B.flow.warp=0;SND.B.flow.dens=0;}
   SND.tiles=c.kinds.map(function(k){return {kind:k,mv:{},evoT:0,k0:0};});SND.tStart=performance.now();SND.last=0;
-  sndPlay(ex);sndUI();}
-function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy)return;sndAC();var ex=sndExOf(P.ex),liked=P.kinds.filter(function(k,i){return P.sel[i];});
-  P.kinds.forEach(function(k){S.shown[k]=(S.shown[k]||0)+1;});liked.forEach(function(k){S.liked[k]=(S.liked[k]||0)+1;});
-  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked});if(S.log.length>1500)S.log=S.log.slice(-1500);
+  sndTempo(ex);sndPlay(ex);sndUI();}
+function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy)return;sndAC();var ex=sndExOf(P.ex),liked=P.kinds.filter(function(k,i){return P.sel[i];}),rj=P.kinds.filter(function(k,i){return P.rej&&P.rej[i];});
+  P.kinds.forEach(function(k){S.shown[k]=(S.shown[k]||0)+1;});liked.forEach(function(k){S.liked[k]=(S.liked[k]||0)+1;});rj.forEach(function(k){S.rej[k]=(S.rej[k]||0)+1;});
+  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked,x:rj,g:2});if(S.log.length>1500)S.log=S.log.slice(-1500);
   S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
   sndNewPage();if(end)sndSummary(true);}
 /* marks go to the private repo through Отбор's own sync (every 4 pages and at the end of a series) */
 function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
-  ghPut('pick/sound/vocab.json',{v:1,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,log:S.log,
+  ghPut('pick/sound/vocab.json',{v:2,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,rej:S.rej,gen1:S.gen1,log:S.log,
       excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start};})},'sound s'+S.series+' p'+S.page)
     .then(function(){SND.syncing=false;S.synced=Date.now();save();}).catch(function(){SND.syncing=false;});}
 
@@ -946,18 +969,20 @@ function sndLayout(){var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('sGridWrap'),cs=ge
 /* Safari shows only the first of several copies taken from one WebGL canvas in the same frame (only the first tile
    moved on the iPhone), so every tile draws with its own small WebGL context, and nothing is copied */
 function sndBuildGrid(){var g=$('sGrid');if(g.children.length===PER&&SND.rs.length){sndLayout();return;}g.innerHTML='';SND.cvs=[];SND.rs=[];
-  for(var i=0;i<PER;i++){(function(i){var d=document.createElement('div');d.className='tile';d.innerHTML='<canvas></canvas><span class="ck">✓</span>';
+  for(var i=0;i<PER;i++){(function(i){var d=document.createElement('div');d.className='tile';d.innerHTML='<canvas></canvas><span class="ck">✓</span><span class="xk">✕</span>';
     var hold=0,held=false;
     d.addEventListener('touchstart',function(){held=false;hold=setTimeout(function(){held=true;sndSolo(i);},480);},{passive:true});
     ['touchend','touchmove','touchcancel'].forEach(function(n){d.addEventListener(n,function(){clearTimeout(hold);},{passive:true});});
-    d.addEventListener('dblclick',function(){sndSolo(i);});
-    d.addEventListener('click',function(){if(Date.now()-(SND.woke||0)<700)return;sndAC();if(held){held=false;return;}if(!SND.page)return;SND.page.sel[i]=!SND.page.sel[i];sndUI();});
+    d.addEventListener('contextmenu',function(ev){ev.preventDefault();sndSolo(i);});var lastT=0;
+    d.addEventListener('click',function(){if(Date.now()-(SND.woke||0)<700)return;sndAC();if(held){held=false;return;}if(!SND.page)return;var P=SND.page,now=Date.now();P.rej=P.rej||{};
+      /* tap = feels the music; a second tap right after = surely not */
+      if(now-lastT<330){lastT=0;P.sel[i]=false;P.rej[i]=!P.rej[i];}else{lastT=now;if(P.rej[i])P.rej[i]=false;else P.sel[i]=!P.sel[i];}sndUI();});
     g.appendChild(d);SND.cvs.push(d.firstChild);var r=null;try{r=makeRenderer(d.firstChild,{preserveDrawingBuffer:false});}catch(e){}SND.rs.push(r);})(i);}
   sndLayout();}
 function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0;
-  document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]);if(on)n++;t.classList.toggle('sel',on);});
+  var nx=0;document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]),x=!!(P&&P.rej&&P.rej[i]);if(on)n++;if(x)nx++;t.classList.toggle('sel',on);t.classList.toggle('rej',x);});
   $('sInfo').textContent=ex?('серия '+S.series+' · '+(S.page+1)+' из '+S_PAGES+' · '+(S_EXN[ex.kind]||'')+' · '+ex.track):'';
-  $('sNext').textContent=n?('Отмечено '+n+' — дальше'):'Ни одна — дальше';
+  $('sNext').textContent=n?('Отмечено '+n+' — дальше'):(nx?'Дальше':'Ни одна — дальше');
   $('sEmpty').classList.toggle('on',!SND.ex.length||SND.busy);$('sEmpty').classList.toggle('busy',!!SND.busy);}
 function sndSolo(i){if(!SND.page||!SND.B)return;SND.solo=i;$('sFull').classList.add('on');}
 function sndSoloFit(){var f=fmtOf(store.fmt),ar=f.w/f.h,el=$('sFull'),W=el.clientWidth,H=el.clientHeight,w=W,h=w/ar;if(h>H){h=H;w=h*ar;}return {w:w,h:h,x:(W-w)/2,y:(H-h)/2};}
@@ -982,10 +1007,10 @@ function sndOpen(){sndBuildGrid();SND.scale=Math.min(SND.scale,Math.min(dpr3(),2
 function sndClose(){sndStop();SND.solo=-1;
   SND.rs.forEach(function(r){try{var x=r&&r.gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();}catch(e){}});SND.rs=[];var g=$('sGrid');if(g)g.innerHTML='';if(SND.raf){cancelAnimationFrame(SND.raf);SND.raf=0;}var f=$('sFull');if(f)f.classList.remove('on');}
 /* what the marks say so far */
-function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){return k.id;}).concat(['ctrl']).map(function(id){var n=S.shown[id]||0,l=S.liked[id]||0;return {id:id,n:n,l:l,r:n?l/n:-1};})
+function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){return k.id;}).concat(['ctrl']).map(function(id){var n=S.shown[id]||0,l=S.liked[id]||0;return {id:id,n:n,l:l,x:S.rej[id]||0,r:n?l/n:-1};})
     .sort(function(a,b){return b.r-a.r;}),tracks={};SND.ex.forEach(function(x){tracks[x.track]=1;});
-  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Всего страниц: '+S.log.length+'.</p>';
-  rows.forEach(function(r){h+='<div class="sRow'+(r.id==='ctrl'?' ctl':'')+'"><span>'+sndKindName(r.id)+'</span><i><b style="width:'+(r.r>0?Math.round(r.r*100):0)+'%"></b></i><em>'+(r.n?r.l+' из '+r.n:'—')+'</em></div>';});
+  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Страниц в этом наборе: '+S.log.filter(function(x){return x.g===2;}).length+'. ✕ — сколько раз отмечено «точно не то».</p>';
+  rows.forEach(function(r){h+='<div class="sRow'+(r.id==='ctrl'?' ctl':'')+'"><span>'+sndKindName(r.id)+'</span><i><b style="width:'+(r.r>0?Math.round(r.r*100):0)+'%"></b></i><em>'+(r.n?r.l+' из '+r.n+(r.x?' · ✕'+r.x:''):'—')+'</em></div>';});
   h+='<p class="muted">Контроль не реагирует на звук. Если он набирает столько же, сколько связка, эта связка не ощущается.</p>'+
      '<p class="muted">Музыка: '+SND.ex.length+' отрывков из '+Object.keys(tracks).length+' композиций. Хранится только на этом устройстве.</p>'+
      '<div class="rRow"><button class="btn danger" id="sClear">Убрать музыку</button><button class="btn primary" id="sSumOk" style="flex:1">Продолжить</button></div>';
@@ -1867,7 +1892,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0133';
+var APP_VERSION='2026.12.20-0150';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
