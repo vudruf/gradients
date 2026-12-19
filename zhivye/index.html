@@ -768,25 +768,34 @@ var RECIPE_FAVS=[{"g":{"c":{"hue":0.668,"contrast":0.515,"sat":0.426,"soft":0.65
 var SND={rs:[],ex:[],db:null,ac:null,src:null,gain:null,t0:0,dur:1,cur:null,tiles:[],cvs:[],raf:0,last:0,iv:[],scale:1.5,page:null,
   solo:-1,loaded:false,busy:false,B:null,tw:60,th:130,tStart:0,win:null};
 var S_LEN=12,S_FPS=30,S_PAGES=12,S_NF=7;
-/* generation 2 (20.12): kept the links that were felt in the first 64 pages, dropped the ones never felt
-   (beats → pushes, highs → grain, energy → speed of spots / of flows, bass → scale, bands → neighbours),
-   added families that differ from "lighter" and "richer": colour without white, form, rhythm, melody */
+/* generation 3 (20.12, after 48 pages of set 2): new small points on beats won (72%), sharpness of spots next (54%);
+   whitening, steps, hue, fineness, pitch, bass→light dropped. Variants of the winners, their combinations, and more
+   new kinds of relation. A tile may carry several effects joined by '+'. */
 var S_KINDS=[
- {id:'pulse',n:'удары → пульс размеров'},
- {id:'bass',n:'бас → светлое пятно'},
- {id:'sat',n:'энергия → насыщенность'},
- {id:'lamp',n:'энергия → яркость (белеет)'},
- {id:'sw',n:'энергия → сила завихрений'},
- {id:'fine',n:'верха → мелкость завихрений'},
- {id:'hue',n:'тембр → оттенок'},
- {id:'glow',n:'энергия → цветное свечение (без белого)'},
- {id:'contr',n:'энергия → контраст между пятнами'},
- {id:'comp',n:'удары → вспышка противоположного цвета'},
- {id:'focus',n:'энергия → резкость пятен'},
  {id:'spawn',n:'удары → новые мелкие точки'},
+ {id:'spawnB',n:'бас → точки появляются потоком'},
+ {id:'spawnL',n:'удары → точки живут дольше и уплывают'},
+ {id:'spawnC',n:'удары → точки противоположного цвета'},
+ {id:'spawnBig',n:'удары → точки покрупнее'},
+ {id:'swarm',n:'удары → рой крошечных точек'},
+ {id:'spark',n:'верха → искры'},
+ {id:'focus',n:'энергия → резкость пятен'},
+ {id:'focusK',n:'удары → резкость рывком'},
+ {id:'focusB',n:'бас → резкость'},
+ {id:'glow',n:'энергия → цветное свечение'},
+ {id:'pulse',n:'удары → пульс размеров'},
  {id:'tempo',n:'темп → дыхание в такт'},
- {id:'step',n:'темп → движение шагами на долю'},
- {id:'pitch',n:'высота звука → светлое пятно вверх-вниз'}];
+ {id:'size',n:'энергия → пятна крупнее'},
+ {id:'sat',n:'энергия → насыщенность'},
+ {id:'shade',n:'энергия → цвет в тенях'},
+ {id:'sw',n:'энергия → сила завихрений'},
+ {id:'comp',n:'удары → вспышка противоположного цвета'},
+ {id:'contr',n:'энергия → контраст между пятнами'},
+ {id:'wind',n:'энергия → ветер (общий снос)'},
+ {id:'ripple',n:'удары → волна от светлого пятна'},
+ {id:'spawn+focus',n:'точки + резкость'},
+ {id:'spawn+pulse',n:'точки + пульс'},
+ {id:'focus+glow',n:'резкость + свечение'}];
 /* beat period and phase of an excerpt, from its own beats (autocorrelation over 0.33–1 s) */
 function sndTempo(ex){if(ex.bp)return;var F=ex.feat,n=ex.frames,o=new Float32Array(n),i,L,best=15,bv=-1;
   for(i=1;i<n;i++){var a=F[i*S_NF+6]-F[(i-1)*S_NF+6],b=F[i*S_NF+1]-F[(i-1)*S_NF+1];o[i]=Math.max(0,a)+Math.max(0,b)*0.5;}
@@ -794,9 +803,11 @@ function sndTempo(ex){if(ex.bp)return;var F=ex.feat,n=ex.frames,o=new Float32Arr
   var bo=0,bs=-1;for(var off=0;off<best;off++){var sm=0;for(i=off;i<n;i+=best)sm+=o[i];if(sm>bs){bs=sm;bo=off;}}
   ex.bp=best/S_FPS;ex.ph=bo/S_FPS;}
 var S_EXN={rise:'взрыв',dense:'плотно',fall:'спад',beat:'ритм',whole:'целиком'};
-function sndKindName(id){if(id==='ctrl')return 'контроль: без реакции';var k=S_KINDS.filter(function(x){return x.id===id;})[0];return k?k.n:id;}
-function sndStore(){if(!store.snd)store.snd={v:2,series:1,page:0,log:[],shown:{},liked:{},rej:{},order:[],cur:null};var S=store.snd;
+var S_OLD={lamp:'энергия → яркость (белеет)',fine:'верха → мелкость',hue:'тембр → оттенок',step:'движение шагами',pitch:'высота → светлое пятно',bass:'бас → светлое пятно',push:'удары → толчки',grain:'верха → зерно',spd:'энергия → скорость пятен',evo:'энергия → скорость течений',zoom:'бас → масштаб',bands:'полосы → соседи'};
+function sndKindName(id){if(id==='ctrl')return 'контроль: без реакции';var k=S_KINDS.filter(function(x){return x.id===id;})[0];return k?k.n:(S_OLD[id]||id);}
+function sndStore(){if(!store.snd)store.snd={v:3,series:1,page:0,log:[],shown:{},liked:{},rej:{},order:[],cur:null};var S=store.snd;
   if((S.v||1)<2){S.gen1={shown:S.shown,liked:S.liked,pages:S.log.length};S.shown={};S.liked={};S.rej={};S.v=2;S.series=1;S.page=0;S.cur=null;}
+  if(S.v<3){S.gen2={shown:S.shown,liked:S.liked,rej:S.rej};S.shown={};S.liked={};S.rej={};S.v=3;S.series=1;S.page=0;S.cur=null;}
   if(!S.rej)S.rej={};return S;}
 
 /* --- storage of excerpts: IndexedDB on this device only --- */
@@ -894,42 +905,55 @@ function sndEnv(){var ex=SND.cur;if(!ex||!sndLive())return S_ZERO;var o=Math.min
 /* --- one tile: the base picture, its calm drift, and exactly one link to the sound --- */
 function sndBase(seed,pi){var r=JSON.parse(JSON.stringify(recipeSettings())),b=recipeState(r,seed,pi%RECIPE_FAVS.length).st,bi=0,bl=-1;
   b.pts.forEach(function(p,i){var L=Lof(p);if(L>bl){bl=L;bi=i;}});b._bright=bi;return b;}
-function sndTileState(T,B,t,dt,e){var k=T.kind,E=clamp(0.5*e.loud+0.5*clamp(e.volt,0,1),0,1),Vp=Math.max(0,e.volt),Vn=Math.max(0,-e.volt),
-    f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,bt=Math.exp(-bph*5),
-    G=0.034*(k==='step'?0.12+2.6*bt:1),   /* every tile visibly alive; the link adds on top */
-    a;if(e.kick>(T.k0||0)+0.3)T.kc=(T.kc||0)+1;T.k0=e.kick;
+function sndTileState(T,B,t,dt,e){var K={},k=T.kind;k.split('+').forEach(function(x){K[x]=1;});
+  var E=clamp(0.5*e.loud+0.5*clamp(e.volt,0,1),0,1),Vp=Math.max(0,e.volt),Vn=Math.max(0,-e.volt),f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,
+    ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,G=0.034,a,kick=false;
+  if(e.kick>(T.k0||0)+0.3){T.kc=(T.kc||0)+1;kick=true;}T.k0=e.kick;
   var st={};for(a in B)st[a]=B[a];st.flow={};for(a in B.flow)st.flow[a]=B.flow[a];
-  var rot=(k==='hue'?140*e.cent:0)*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),mL=0;
-  if(k==='contr'){B.pts.forEach(function(p){mL+=Lof(p);});mL/=B.pts.length;}
-  st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===B._bright;
+  var mL=0;B.pts.forEach(function(p){mL+=Lof(p);});mL/=B.pts.length;
+  var bi=B._bright,bx=B.pts[bi].x+((T.mv[bi]||{}).dx||0),by=B.pts[bi].y+((T.mv[bi]||{}).dy||0);
+  T.wa=(T.wa||lvHash(T.kc||0,2,3)*6.283)+dt*0.05;
+  st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===bi;
     var X=(p.x+m.dx)*asp,Y=p.y+m.dy,g=G*(br?0.5:1)*(0.75+0.5*m.s),c=lvCurl(X*2.2+m.s*13,Y*2.2,z+m.s*0.3),al=Math.min(1,dt*1.3);
-    m.vx+=(c[0]*g-m.vx)*al;m.vy+=(c[1]*g-m.vy)*al;
+    var tx=c[0]*g,ty=c[1]*g;if(K.wind){tx+=Math.cos(T.wa)*0.07*E;ty+=Math.sin(T.wa)*0.07*E;}
+    m.vx+=(tx-m.vx)*al;m.vy+=(ty-m.vy)*al;
     var DX=m.dx*asp,DY=m.dy,dl=Math.hypot(DX,DY),Rr=br?0.1:0.17;if(dl>Rr){var sp=(dl-Rr)*3*dt/dl;m.vx-=DX*sp;m.vy-=DY*sp;}
     m.vx-=DX*0.02*dt;m.vy-=DY*0.02*dt;
+    if(K.ripple&&kick&&!br){var rx=(p.x+m.dx-bx)*asp,ry=p.y+m.dy-by,rl=Math.hypot(rx,ry)+1e-3;m.vx+=rx/rl*0.06;m.vy+=ry/rl*0.06;}
     m.dx+=m.vx*dt/asp;m.dy+=m.vy*dt;
-    var q={},kk;for(kk in p)q[kk]=p[kk];
-    q.x=p.x+m.dx;q.y=p.y+m.dy;if(k==='pitch'&&br)q.y=clamp(q.y-0.22*e.cent,0.02,0.98);
+    var q={},kk;for(kk in p)q[kk]=p[kk];q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1,rr=p.r*(1+(br?0.1:0.09)*wob);
-    if(k==='pulse')rr*=1+0.4*e.kick;if(k==='bass'&&br)rr*=1+0.7*e.bass;
-    if(k==='tempo')rr*=1+0.3*Math.pow(Math.max(0,Math.cos(6.283*bph)),3)*(0.4+0.6*E);
+    if(K.pulse)rr*=1+0.4*e.kick;
+    if(K.tempo)rr*=1+0.3*Math.pow(Math.max(0,Math.cos(6.283*bph)),3)*(0.4+0.6*E);
+    if(K.size)rr*=1+0.4*E;
     q.r=rr;
     var L=hexToOklab(p.c),l=L[0],ck=1,rp=0;
-    if(k==='sat')ck=clamp(1+1.3*Vp-0.5*Vn,0.3,2.8);
-    if(k==='bands')ck=clamp(1+2*([e.bass,e.mid,e.high][i%3]-0.45),0.25,2.8);
-    if(k==='lamp')l=l+Vp*(br?0.6:0.35)*(1-l);
-    if(k==='glow'){l=l+Vp*0.16*(1-l);ck=1+0.9*Vp;}
-    if(k==='contr'){var g=1+1.3*E;l=clamp(mL+(l-mL)*g,0.08,0.95);ck=0.85+0.5*E;}
-    if(k==='comp'&&i%2===0)rp=Math.PI*Math.min(1,e.kick*1.1);
-    var c2=Math.cos(rot+rp),s2=Math.sin(rot+rp);
+    if(K.sat)ck*=clamp(1+1.3*Vp-0.5*Vn,0.3,2.8);
+    if(K.glow){l=l+Vp*0.16*(1-l);ck*=1+0.9*Vp;}
+    if(K.shade&&L[0]<mL)ck*=1+1.4*E;
+    if(K.contr){var gg=1+1.3*E;l=clamp(mL+(l-mL)*gg,0.08,0.95);ck*=0.85+0.5*E;}
+    if(K.comp&&i%2===0)rp=Math.PI*Math.min(1,e.kick*1.1);
+    var c2=Math.cos(rp),s2=Math.sin(rp);
     q.c=labToHex([clamp(l,0,0.985),(L[1]*c2-L[2]*s2)*ck,(L[1]*s2+L[2]*c2)*ck]);return q;});
-  if(k==='spawn'&&e.kick>0.04){var nP=B.pts.length,add=Math.min(3,12-nP);for(var j=0;j<add;j++){var src=st.pts[(T.kc*3+j)%nP],q2={},kk2;for(kk2 in src)q2[kk2]=src[kk2];
-      q2.x=0.1+0.8*lvHash(T.kc,j,1.3);q2.y=0.1+0.8*lvHash(T.kc,j,4.7);q2.r=0.07+0.04*lvHash(T.kc,j,9.1);q2.a=Math.min(1,e.kick*1.2);st.pts.push(q2);}}
-  if(k==='focus')st.soft=(B.soft||2)*(1+1.4*E);
+  /* particles: the extra points, each with its own life */
+  var P=T.parts||(T.parts=[]),nP=B.pts.length,room=MAXP-nP,src=function(j){return st.pts[(j*7+3)%nP];};
+  function emit(n,o){for(var j=0;j<n&&P.length<room;j++){var sp2=src((T.kc||0)*3+j+P.length),L2=hexToOklab(sp2.c),an=o.comp?Math.PI:0,
+      cc=labToHex([L2[0],L2[1]*Math.cos(an)-L2[2]*Math.sin(an),L2[1]*Math.sin(an)+L2[2]*Math.cos(an)]),h=(T.pn=(T.pn||0)+1);
+    P.push({x:0.1+0.8*lvHash(h,1,1.3),y:0.1+0.8*lvHash(h,2,4.7),r:o.r*(0.8+0.4*lvHash(h,3,9.1)),c:cc,age:0,life:o.life,drift:!!o.drift,ck:o.ck||1,vx:0,vy:0});}}
+  if(kick){if(K.spawn)emit(3,{r:0.09,life:0.45});if(K.spawnL)emit(2,{r:0.09,life:3,drift:1});if(K.spawnC)emit(3,{r:0.09,life:0.45,comp:1});
+    if(K.spawnBig)emit(2,{r:0.18,life:0.5});if(K.swarm)emit(8,{r:0.045,life:0.5});}
+  if(K.spawnB){T.acc=(T.acc||0)+dt*e.bass*7;while(T.acc>=1){T.acc-=1;emit(1,{r:0.08,life:0.6});}}
+  if(K.spark){T.acs=(T.acs||0)+dt*e.high*12;while(T.acs>=1){T.acs-=1;emit(1,{r:0.03,life:0.35,ck:1.8});}}
+  T.parts=P.filter(function(q){q.age+=dt;return q.age<q.life;});
+  T.parts.forEach(function(q){if(q.drift){var c3=lvCurl(q.x*asp*2.2,q.y*2.2,z);q.x+=c3[0]*0.05*dt/asp;q.y+=c3[1]*0.05*dt;}
+    var u=q.age/q.life,fa=u<0.12?u/0.12:Math.pow(1-(u-0.12)/0.88,1.5),L3=hexToOklab(q.c);
+    st.pts.push({x:q.x,y:q.y,r:q.r,a:Math.max(0.001,fa),c:q.ck!==1?labToHex([L3[0],L3[1]*q.ck,L3[2]*q.ck]):q.c});});
+  if(K.focus)st.soft=(B.soft||2)*(1+1.4*E);
+  if(K.focusK)st.soft=(B.soft||2)*(1+1.5*e.kick);
+  if(K.focusB)st.soft=(B.soft||2)*(1+1.4*e.bass);
+  if(K.sw){var w0=B.flow.warp||0;if(w0>0)st.flow.warp=clamp(w0*(0.3+1.4*E),0,0.95);else{st.flow.warp=0.75*E;st.flow.dens=0.3*E;st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}}
+  T.evoT=(T.evoT||0)+dt*0.14;st.flow.evo=(B.flow.evo||0)+T.evoT;
   st.keepC=1;
-  var w0=B.flow.warp||0;
-  if(k==='sw'){if(w0>0)st.flow.warp=clamp(w0*(0.3+1.4*E),0,0.95);else{st.flow.warp=0.75*E;st.flow.dens=0.3*E;st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}}
-  if(k==='fine'&&w0>0)st.flow.scale=(B.flow.scale||1.5)*(1+2.6*e.high);
-  T.evoT=(T.evoT||0)+dt*0.14*(k==='evo'?1+7*E:1);st.flow.evo=(B.flow.evo||0)+T.evoT;
   return st;}
 
 /* --- pages --- */
@@ -937,8 +961,8 @@ function sndExOf(id){return SND.ex.filter(function(x){return x.id===id;})[0];}
 function sndNewPage(){var S=sndStore();if(!SND.ex.length)return;
   S.order=(S.order||[]).filter(function(id){return !!sndExOf(id);});
   if(!S.order.length){S.order=SND.ex.map(function(x){return x.id;});for(var i=S.order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=S.order[i];S.order[i]=S.order[j];S.order[j]=t;}}
-  var pi=Math.floor(Math.random()*RECIPE_FAVS.length),own=((RECIPE_FAVS[pi].st.flow||{}).warp||0)>0,fl=own||Math.random()<0.6;
-  var ids=S_KINDS.filter(function(x){return fl||(x.id!=='evo'&&x.id!=='fine');}).map(function(x){return {id:x.id,n:S.shown[x.id]||0,r:Math.random()};}).sort(function(a,b){return (a.n-b.n)||(a.r-b.r);}).slice(0,PER-1).map(function(x){return x.id;});
+  var pi=Math.floor(Math.random()*RECIPE_FAVS.length),fl=Math.random()<0.5;
+  var ids=S_KINDS.map(function(x){return {id:x.id,n:S.shown[x.id]||0,r:Math.random()};}).sort(function(a,b){return (a.n-b.n)||(a.r-b.r);}).slice(0,PER-1).map(function(x){return x.id;});
   ids.push('ctrl');for(i=ids.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=ids[i];ids[i]=ids[j];ids[j]=t;}
   S.cur={ex:S.order.shift(),seed:newSeed(),pi:pi,fl:fl,kinds:ids};save();sndStartPage();}
 function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex){S.cur=null;return sndNewPage();}
@@ -951,12 +975,12 @@ function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex){S.c
   sndTempo(ex);sndPlay(ex);sndUI();}
 function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy)return;sndAC();var ex=sndExOf(P.ex),liked=P.kinds.filter(function(k,i){return P.sel[i];}),rj=P.kinds.filter(function(k,i){return P.rej&&P.rej[i];});
   P.kinds.forEach(function(k){S.shown[k]=(S.shown[k]||0)+1;});liked.forEach(function(k){S.liked[k]=(S.liked[k]||0)+1;});rj.forEach(function(k){S.rej[k]=(S.rej[k]||0)+1;});
-  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked,x:rj,g:2});if(S.log.length>1500)S.log=S.log.slice(-1500);
+  S.log.push({t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,fl:P.fl,k:P.kinds,l:liked,x:rj,g:3});if(S.log.length>1500)S.log=S.log.slice(-1500);
   S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
   sndNewPage();if(end)sndSummary(true);}
 /* marks go to the private repo through Отбор's own sync (every 4 pages and at the end of a series) */
 function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
-  ghPut('pick/sound/vocab.json',{v:2,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,rej:S.rej,gen1:S.gen1,log:S.log,
+  ghPut('pick/sound/vocab.json',{v:3,updated:Date.now(),series:S.series,shown:S.shown,liked:S.liked,rej:S.rej,gen1:S.gen1,gen2:S.gen2,log:S.log,
       excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start};})},'sound s'+S.series+' p'+S.page)
     .then(function(){SND.syncing=false;S.synced=Date.now();save();}).catch(function(){SND.syncing=false;});}
 
@@ -1009,7 +1033,7 @@ function sndClose(){sndStop();SND.solo=-1;
 /* what the marks say so far */
 function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){return k.id;}).concat(['ctrl']).map(function(id){var n=S.shown[id]||0,l=S.liked[id]||0;return {id:id,n:n,l:l,x:S.rej[id]||0,r:n?l/n:-1};})
     .sort(function(a,b){return b.r-a.r;}),tracks={};SND.ex.forEach(function(x){tracks[x.track]=1;});
-  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Страниц в этом наборе: '+S.log.filter(function(x){return x.g===2;}).length+'. ✕ — сколько раз отмечено «точно не то».</p>';
+  var h='<h3>'+(seriesEnd?'Серия пройдена':'Итоги')+'</h3><p class="muted">Доля страниц, на которых вы отметили плитку с этой связкой. Страниц в этом наборе: '+S.log.filter(function(x){return x.g===3;}).length+'. ✕ — сколько раз отмечено «точно не то».</p>';
   rows.forEach(function(r){h+='<div class="sRow'+(r.id==='ctrl'?' ctl':'')+'"><span>'+sndKindName(r.id)+'</span><i><b style="width:'+(r.r>0?Math.round(r.r*100):0)+'%"></b></i><em>'+(r.n?r.l+' из '+r.n+(r.x?' · ✕'+r.x:''):'—')+'</em></div>';});
   h+='<p class="muted">Контроль не реагирует на звук. Если он набирает столько же, сколько связка, эта связка не ощущается.</p>'+
      '<p class="muted">Музыка: '+SND.ex.length+' отрывков из '+Object.keys(tracks).length+' композиций. Хранится только на этом устройстве.</p>'+
@@ -1892,7 +1916,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0150';
+var APP_VERSION='2026.12.20-0209';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
