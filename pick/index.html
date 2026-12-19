@@ -881,9 +881,10 @@ function sndEnv(){var ex=SND.cur;if(!ex||!sndLive())return S_ZERO;var o=Math.min
 function sndBase(seed,pi){var r=JSON.parse(JSON.stringify(recipeSettings())),b=recipeState(r,seed,pi%RECIPE_FAVS.length).st,bi=0,bl=-1;
   b.pts.forEach(function(p,i){var L=Lof(p);if(L>bl){bl=L;bi=i;}});b._bright=bi;return b;}
 function sndTileState(T,B,t,dt,e){var k=T.kind,E=clamp(0.5*e.loud+0.5*clamp(e.volt,0,1),0,1),Vp=Math.max(0,e.volt),Vn=Math.max(0,-e.volt),
-    f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.05,G=0.016*(k==='spd'?1+4.5*E:1),push=k==='push'&&e.kick>(T.k0||0)+0.3,a;T.k0=e.kick;
+    f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,G=0.034*(k==='spd'?1+3.5*E:1),   /* every tile visibly alive; the link adds on top */
+    push=k==='push'&&e.kick>(T.k0||0)+0.3,a;T.k0=e.kick;
   var st={};for(a in B)st[a]=B[a];st.flow={};for(a in B.flow)st.flow[a]=B.flow[a];
-  var zoom=k==='zoom'?1+0.14*e.bass:1,rot=(k==='hue'?75*e.cent:0)*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot);
+  var zoom=k==='zoom'?1+0.14*e.bass:1,rot=(k==='hue'?140*e.cent:0)*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot);
   st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===B._bright;
     var X=(p.x+m.dx)*asp,Y=p.y+m.dy,g=G*(br?0.5:1)*(0.75+0.5*m.s),c=lvCurl(X*2.2+m.s*13,Y*2.2,z+m.s*0.3),al=Math.min(1,dt*1.3);
     m.vx+=(c[0]*g-m.vx)*al;m.vy+=(c[1]*g-m.vy)*al;
@@ -897,15 +898,15 @@ function sndTileState(T,B,t,dt,e){var k=T.kind,E=clamp(0.5*e.loud+0.5*clamp(e.vo
     if(k==='pulse')rr*=1+0.4*e.kick;if(k==='bass'&&br)rr*=1+0.7*e.bass;if(k==='zoom')rr*=1+0.25*e.bass;
     q.r=rr;
     var L=hexToOklab(p.c),l=L[0],ck=1;
-    if(k==='sat')ck=clamp(1+0.7*Vp-0.3*Vn,0.5,2.2);
-    if(k==='bands')ck=clamp(1+1.1*([e.bass,e.mid,e.high][i%3]-0.45),0.4,2.2);
-    if(k==='lamp')l=l+Vp*(br?0.45:0.2)*(1-l);
+    if(k==='sat')ck=clamp(1+1.3*Vp-0.5*Vn,0.3,2.8);
+    if(k==='bands')ck=clamp(1+2*([e.bass,e.mid,e.high][i%3]-0.45),0.25,2.8);
+    if(k==='lamp')l=l+Vp*(br?0.6:0.35)*(1-l);
     q.c=labToHex([clamp(l,0,0.985),(L[1]*ca-L[2]*sa)*ck,(L[1]*sa+L[2]*ca)*ck]);return q;});
   var w0=B.flow.warp||0;
   if(k==='sw'){if(w0>0)st.flow.warp=clamp(w0*(0.3+1.4*E),0,0.95);else{st.flow.warp=0.75*E;st.flow.dens=0.3*E;st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}}
-  if(k==='fine'&&w0>0)st.flow.scale=(B.flow.scale||1.5)*(1+1.6*e.high);
-  T.evoT=(T.evoT||0)+dt*0.09*(k==='evo'?1+7*E:1);st.flow.evo=(B.flow.evo||0)+T.evoT;
-  if(k==='grain')st.grain=(B.grain||0.12)*(1+5*e.high);
+  if(k==='fine'&&w0>0)st.flow.scale=(B.flow.scale||1.5)*(1+2.6*e.high);
+  T.evoT=(T.evoT||0)+dt*0.14*(k==='evo'?1+7*E:1);st.flow.evo=(B.flow.evo||0)+T.evoT;
+  if(k==='grain')st.grain=(B.grain||0.12)*(1+10*e.high);
   return st;}
 
 /* --- pages --- */
@@ -1866,7 +1867,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0125';
+var APP_VERSION='2026.12.20-0133';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
