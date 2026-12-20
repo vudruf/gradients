@@ -128,7 +128,7 @@ body.live #lvBtns{display:flex}
 /* the file input itself covers the note icon: iOS opens the picker reliably only for a direct tap on the input */
 #lvFile{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:40px;cursor:pointer}
 #lvPlay{display:none}body.hasTrack #lvPlay{display:flex}#lvPlay.wait{animation:lvPulse 1.2s infinite}.lvB.deny{opacity:.35}
-#wBar{transition:opacity .6s}body.lvHide #wBar{opacity:0;pointer-events:none}
+#lvSb{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:60;display:none;padding:14px 16px;border-radius:18px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;font:14px -apple-system,system-ui,sans-serif}#lvSb.on{display:block}#lvSb label{display:flex;align-items:center;gap:10px;margin:8px 0}#lvSb span{width:130px;flex:none}#lvSb input{flex:1}#lvSb em{width:28px;text-align:right;font-style:normal;opacity:.7}#lvSb .sbRow{display:flex;gap:10px;margin-top:12px}#lvSb button{flex:1;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.18);color:#fff;font:inherit}#lvSb #sbClose{background:#fff;color:#111}#wBar{transition:opacity .6s}body.lvHide #wBar{opacity:0;pointer-events:none}
 #lvCv{position:absolute;display:block}body.live #wCv{display:none}
 #wPal{width:46px;height:46px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:0}
 #wSave.busy{opacity:.45}#wSave.ready{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
@@ -178,7 +178,7 @@ body.live #lvBtns{display:flex}
   </div>
 </div>
 <div id="wall"><canvas id="wCv"></canvas><div id="wPad"><i id="wDot"></i></div>
-  <div id="wBar"><div id="lvBtns"><button class="lvB" id="lvRec"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg></button><button class="lvB" id="lvPlay"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button><div class="lvB" id="lvTrack"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><input type="file" id="lvFile" accept="audio/*,.wav,.wave,.mp3,.m4a,.aac,.flac,.aif,.aiff,.caf,.ogg,.opus"></div><button class="lvB" id="lvMic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button><button class="lvB" id="lvSyn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg></button></div><button id="wPal"></button><div id="wHue"><div id="wTrack"></div><i id="wKnob"></i></div><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
+  <div id="wBar"><div id="lvBtns"><button class="lvB" id="lvRec"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></svg></button><button class="lvB" id="lvPlay"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button><div class="lvB" id="lvTrack"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><input type="file" id="lvFile" accept="audio/*,.wav,.wave,.mp3,.m4a,.aac,.flac,.aif,.aiff,.caf,.ogg,.opus"></div><button class="lvB" id="lvMic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button><button class="lvB" id="lvSbx"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button class="lvB" id="lvSyn"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg></button></div><button id="wPal"></button><div id="wHue"><div id="wTrack"></div><i id="wKnob"></i></div><button id="wSave"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
 <div id="pv">
   <canvas id="pvCanvas"></canvas><img id="pvImg" alt="Обои" style="display:none">
   <div id="pvCtl">
@@ -2335,7 +2335,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-1816';
+var APP_VERSION='2026.12.20-1818';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -2632,6 +2632,7 @@ function liveStart(){
   $('lvMic').addEventListener('click',function(){if(LV.mic)liveMicOff();else liveMicOn();});
   $('lvSyn').addEventListener('click',function(){if(LV.syn)liveSynOff();else liveSynOn();});
   $('lvRec').addEventListener('click',function(){if(LV.rec)liveRecStop();else liveRecStart();});
+  $('lvSbx').addEventListener('click',function(){var P=$('lvSb');if(P&&P.classList.contains('on')){P.classList.remove('on');liveUiTimer();}else sbUI();});
   liveWake();document.addEventListener('visibilitychange',function(){if(!document.hidden){liveWake();if(LV.ac&&(LV.syn||LV.mic||LV.track))LV.ac.resume();}});
 }
 function liveWake(){try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){LV.wl=l;}).catch(function(){});}catch(e){}}
@@ -2684,7 +2685,18 @@ function liveMove(B,t,dt){var e=LV.env,heard=!!(LV.mic||LV.track),energy=heard?c
     m.dx=clamp(p.x+m.dx,-0.15,1.15)-p.x;m.dy=clamp(p.y+m.dy,-0.1,1.1)-p.y;});
   return P;}
 function bnd0(i){var e=LV.env;return [e.bass,e.mid,e.high][i%3];}
-function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[k];
+/* песочница (20.12 18:17): the v3 look is the ground; each thing added since is a slider, saved on this device */
+var SB_DEF={pulse:0.5,pts:0.5,drift:0,dust:1,wave:0.5,speed:0.5,hue:0.5};
+var SB_LBL=[['pulse','Пульс на ударах'],['pts','Точки на ударах'],['dust','Зерно-пыль'],['drift','Дрейф течений'],['wave','Сила волны'],['speed','Скорость волны'],['hue','Цвет за музыкой']];
+function sbGet(){var o=store.lvSb||{},r={};for(var k in SB_DEF)r[k]=o[k]!=null?o[k]:SB_DEF[k];return r;}
+function sbUI(){var P=$('lvSb');if(!P){P=document.createElement('div');P.id='lvSb';document.body.appendChild(P);
+    ['touchstart','touchmove','mousedown','click'].forEach(function(ev){P.addEventListener(ev,function(x){x.stopPropagation();},{passive:true});});}
+  var v=sbGet(),h='';SB_LBL.forEach(function(x){h+='<label><span>'+x[1]+'</span><input type="range" min="0" max="1" step="0.01" value="'+v[x[0]]+'" data-k="'+x[0]+'"><em>'+Math.round(v[x[0]]*100)+'</em></label>';});
+  h+='<div class="sbRow"><button id="sbReset">Как v3</button><button id="sbClose">Готово</button></div>';P.innerHTML=h;
+  P.querySelectorAll('input').forEach(function(i){i.addEventListener('input',function(){var o=store.lvSb||(store.lvSb={});o[i.dataset.k]=+i.value;i.nextSibling.textContent=Math.round(i.value*100);save();});});
+  $('sbReset').onclick=function(){store.lvSb={pulse:0,pts:0,drift:0,dust:0,wave:0.5,speed:0.5,hue:0.5};save();sbUI();};
+  $('sbClose').onclick=function(){P.classList.remove('on');liveUiTimer();};P.classList.add('on');clearTimeout(LV.uiT);}
+function liveState(t,dt){var B=liveBase(),e=LV.env,st={},sb=sbGet();for(var k in B)st[k]=B[k];
   st.flow={};for(k in B.flow)st.flow[k]=B.flow[k];
   /* the music walks along the hue strip: a brighter sound turns the colours one way, a darker one the other,
      loudness adds to it; the knob on the strip follows */
@@ -2694,18 +2706,18 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[
   if(heard){hs.m+=(e.cent-hs.m)*Math.min(1,dt/18);hs.d+=(Math.abs(e.cent-hs.m)-hs.d)*Math.min(1,dt/18);
     tgt=clamp((e.cent-hs.m)/Math.max(hs.d,0.03),-2,2)*48+(e.loud-0.5)*40;}
   LV.hue=(LV.hue||0)+(tgt-(LV.hue||0))*Math.min(1,dt/1.1);
-  var rotD=11*(2*lvNoise(t*0.018,7.7,1.3)-1)+LV.hue;LV.rotD=rotD;
+  var rotD=11*(2*lvNoise(t*0.018,7.7,1.3)-1)+LV.hue*2*sb.hue;LV.rotD=rotD;
   var rot=rotD*Math.PI/180,ca=Math.cos(rot),sa=Math.sin(rot),kick=e.kick,P=liveMove(B,t,dt),V=heard?e.volt:0,Vp=Math.max(0,V),Vn=Math.max(0,-V);
   st.pts=P.map(function(o,i){var p=o.p,m=o.m,q={};for(var k in p)q[k]=p[k];
     q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1;
-    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick):(1+0.09*wob+(heard?0.16*(bnd0(i)-0.5):0)));
+    q.r=p.r*(o.br?(1+0.1*wob+0.32*e.bass+0.12*kick):(1+0.09*wob+(heard?0.16*(bnd0(i)-0.5):0)))*(1+0.6*sb.pulse*kick);
     var L=hexToOklab(p.c),l=L[0];if(l<0.3)l=0.3-(0.3-l)*0.6;   /* careful with black: the darkest colours are lifted, never pure black */
     /* the lamp: more voltage → everything glows brighter and richer, the light itself swells and whitens;
        less → a slight dimming (never towards black) */
     /* «напряжение» is saturation, not light: more energy → richer colour, less → a little paler. Each colour also
        listens to its own band (low / middle / high), so neighbours swell and fade against each other. */
-    var bnd=heard?[e.bass,e.mid,e.high][i%3]:0.5,ck=clamp(1+0.45*Vp-0.2*Vn+0.5*(bnd-0.5),0.6,1.9);
+    var bnd=heard?[e.bass,e.mid,e.high][i%3]:0.5,ck=clamp((1+0.45*Vp-0.2*Vn+0.5*(bnd-0.5))*(1+0.35*sb.pulse*kick),0.6,2.1);
     q.c=labToHex([clamp(l,0,0.985),(L[1]*ca-L[2]*sa)*ck,(L[1]*sa+L[2]*ca)*ck]);return q;});
   st.vig=(B.vig||0)*0.7;
   /* the many small points: the swirls and fractal flows of the first generator. With sound they are always there,
@@ -2717,16 +2729,17 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[
     fl.s=(fl.s||0)+(e.high-(fl.s||0))*Math.min(1,dt/0.8);
     if(!(B.flow.warp>0)){st.flow.scale=2.1+1.3*fl.s;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}else st.flow.scale=(B.flow.scale||1)*(1+0.35*fl.s);}
   else if(LV.fl){if(!(B.flow.warp>0)){st.flow.scale=2.1;st.flow.bands=0.62;}LV.fl.w*=0.95;LV.fl.d*=0.95;st.flow.warp=Math.max(B.flow.warp||0,LV.fl.w);st.flow.dens=Math.max(B.flow.dens||0,LV.fl.d);}
-  LV.evoT+=dt*0.09*(1+3*e.mid+2*kick+2.5*Vp);st.flow.evo=LV.evo0+LV.evoT;
+  if(heard)st.flow.warp=clamp((st.flow.warp||0)*2*sb.wave,0,0.95);
+  LV.evoT+=dt*0.09*(1+3*e.mid+2*kick+2.5*Vp)*Math.pow(8,sb.speed-0.5);st.flow.evo=LV.evo0+LV.evoT;
   st.grain=B.grain*(1+1.6*e.high);
   /* v4: the waves of v3 stay as they were; on top, what the «Звук» pairs chose (20.12): points on beats as bursts of
      the local colour's saturation (often: 0.99), the flows drifting on with energy (0.86), and grain carried along
      streams like dust instead of a fixed or jumping pattern */
   var E=heard?clamp(0.5*e.loud+0.5*clamp(V,0,1),0,1):0,asp=st.pts.length?fmtOf(store.fmt).w/fmtOf(store.fmt).h:1;
-  LV.fs=(LV.fs||0)+dt*0.004*0.86*(0.2+1.6*E);st.flow.seed=(B.flow.seed||0)+LV.fs;
-  LV.gs=(LV.gs||0)+dt*0.0005*(0.2+1.6*E);LV.gT=(LV.gT||0)+dt*(0.35+1.3*E);st.gOff=[LV.gs*37.3/asp,LV.gs*61.7];st.gT=LV.gT;
+  LV.fs=(LV.fs||0)+dt*0.004*sb.drift*(0.2+1.6*E);st.flow.seed=(B.flow.seed||0)+LV.fs;
+  LV.gs=(LV.gs||0)+dt*0.0005*(0.2+1.6*E);LV.gT=(LV.gT||0)+dt*(0.35+1.3*E);if(sb.dust>0){st.gOff=[LV.gs*37.3/asp*sb.dust,LV.gs*61.7*sb.dust];st.gT=LV.gT*sb.dust+0.001;}
   var bk=heard&&e.kick>(LV.kb0||0)+0.3;LV.kb0=e.kick;LV.parts=LV.parts||[];var PP=LV.parts,room=MAXP-st.pts.length;
-  if(bk){for(var j=0;j<5&&PP.length<room;j++){var h=(LV.pn=(LV.pn||0)+1),px=0.1+0.8*lvHash(h,1,1.3),py=0.1+0.8*lvHash(h,2,4.7),near=st.pts[0],nd=9;
+  if(bk){for(var j=0;j<Math.round(6*sb.pts)&&PP.length<room;j++){var h=(LV.pn=(LV.pn||0)+1),px=0.1+0.8*lvHash(h,1,1.3),py=0.1+0.8*lvHash(h,2,4.7),near=st.pts[0],nd=9;
       st.pts.forEach(function(q){var d=Math.hypot((q.x-px)*asp,q.y-py)/(q.r||0.3);if(d<nd){nd=d;near=q;}});
       var Ln=hexToOklab(near.c),Cn=Math.hypot(Ln[1],Ln[2]),hu=Math.atan2(Ln[2],Ln[1]),Cx=Math.max(0.11,Math.min(0.3,Cn*1.9)),Lx=clamp(Ln[0],0.5,0.78);
       PP.push({x:px,y:py,r:0.13*(0.8+0.4*lvHash(h,3,9.1)),c:labToHex([Lx,Cx*Math.cos(hu),Cx*Math.sin(hu)]),age:0,life:0.74});}}
