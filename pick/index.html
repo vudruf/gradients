@@ -1212,7 +1212,10 @@ function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2
   ['loud','volt','bass','mid','high','cent','kick'].forEach(function(k){var v=e[k],c=ev[k]==null?v:ev[k],tau=v>c?tA:tR;ev[k]=c+(v-c)*(1-Math.exp(-dt/tau));});
   if(e.kick>(T.k0||0)+0.3){T.kc=(T.kc||0)+1;kick=true;}T.k0=e.kick;
   var E=clamp(0.5*ev.loud+0.5*clamp(ev.volt,0,1),0,1),Vp=Math.max(0,ev.volt),Vn=Math.max(0,-ev.volt),f=fmtOf(store.fmt),asp=f.w/f.h,z=t*0.08,
-    ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,G=0.012+0.05*g.calm,bi=B._bright;
+    ex=SND.cur,bp=ex&&ex.bp||0.5,bph=sndLive()?((sndPos()-(ex.ph||0))/bp%1+1)%1:0,G=0.012+0.05*g.calm,bi=B._bright,
+    /* absence: the sound is under its usual level, or nearly gone. «Сумерки»: lightness falls (never to black), colour stays,
+       the light itself draws in and the edges close — its own parameter, not the Драма axis, which rebuilds the whole picture */
+    Ab=sndLive()?clamp(Math.max(0.7*Vn,1-ev.loud/0.3),0,1)*(g.dusk||0):0;
   var st={};for(a in B)st[a]=B[a];st.flow={};for(a in B.flow)st.flow[a]=B.flow[a];
   st.pts=B.pts.map(function(p,i){var m=T.mv[i]||(T.mv[i]={dx:0,dy:0,vx:0,vy:0,s:lvHash(i,3.7,p.x*9)}),br=i===bi;
     var X=(p.x+m.dx)*asp,Y=p.y+m.dy,gg=G*(br?0.5:1)*(0.75+0.5*m.s),c=lvCurl(X*2.2+m.s*13,Y*2.2,z+m.s*0.3),al=Math.min(1,dt*1.3);
@@ -1222,10 +1225,11 @@ function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2
     var q={},kk;for(kk in p)q[kk]=p[kk];q.x=p.x+m.dx;q.y=p.y+m.dy;
     var wob=2*lvNoise(t*0.16+i*3.1,m.s*7,2.2)-1,rr=p.r*(1+(br?0.1:0.09)*wob);
     rr*=1+0.4*g.tempo*Math.pow(Math.max(0,Math.cos(6.283*bph)),3)*(0.4+0.6*E);
-    rr*=1+0.55*g.pulse*ev.kick;q.r=rr;
+    rr*=1+0.55*g.pulse*ev.kick;if(br)rr*=1-0.3*Ab;q.r=rr;
     var L=hexToOklab(p.c),l=L[0],ck=1;
     l=l+Vp*0.2*g.glow*(1-l);ck*=1+1.1*g.glow*Vp;
     ck*=clamp(1+1.5*g.sat*Vp-0.6*g.sat*Vn,0.3,2.8);
+    l=Math.max(0.1,l*(1-(br?0.4:0.55)*Ab));ck*=1-0.2*Ab;
     q.c=labToHex([clamp(l,0,0.985),L[1]*ck,L[2]*ck]);return q;});
   /* points on beats */
   var P=T.parts,nP=B.pts.length,room=MAXP-nP;
@@ -1247,6 +1251,7 @@ function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2
   T.evoT+=dt*0.14;st.flow.evo=(B.flow.evo||0)+T.evoT;
   /* grain: stronger with energy, and it travels with the swirls instead of staying on the glass */
   st.grain=0.12+0.5*g.grain*(0.4+0.6*E);var sc=st.flow.scale||2;st.gOff=[T.fs*37.3*sc/(3*asp),T.fs*61.7*sc/3];
+  st.vig=(B.vig||0)+0.3*Ab;
   st.keepC=1;
   return st;}
 
@@ -1271,88 +1276,85 @@ function sndSummary(seriesEnd){var S=sndStore(),pages=S.pages||S.log.length,cl=S
   $('sSumOk').onclick=function(){$('sSum').classList.remove('on');sndAC();};
   $('sClear').onclick=function(){sndStop();sndDbClear().then(function(){SND.ex=[];var S2=sndStore();S2.cur=null;S2.order=[];save();$('sSum').classList.remove('on');sndResume();});};}
 
-/* ===== «Звук», этап 2б: тройки. =====
-   What 96 pages of whole performances (perf.js) showed: the search did not converge. The share of liked tiles stayed
-   at 14% from page 24 on; an empty page widened the search (43% of pages were empty), so tiles stayed almost random;
-   and with 15 genes changing at once the genes explained little of a mark (AUC 0.6). The marks themselves are sound
-   (the silent control: 1 like, 59 «surely not» in 96 pages).
-   So one thing changes at a time, as in the probes of Отбор: a page is three rows, each row is ONE parameter at three
-   levels around its current value, everything else equal. A mark in a row moves that parameter and narrows its step;
-   two rows left empty (on pages where something else was marked) retire a parameter as «no difference».
-   The start is taken from those 96 pages (768 tiles). These definitions replace the ones of the same name in perf.js. */
+/* ===== «Звук», этап 2в: каждая плитка выделяется одним параметром. =====
+   History. Whole performances (perf.js, 96 pages) did not converge: 15 genes changed at once, a mark said little about
+   any of them (AUC 0.6), and empty pages widened the search. Rows of one parameter at three levels («тройки», 04:01)
+   were hard to tell apart. Rustam's idea (04:10): all tiles share the same performance and each one tries to stand
+   out with ONE parameter, and stands out boldly. So a page is the current result plus eight mutants, each with a
+   different parameter thrown to an END of its range (nothing or full). A liked mutant pulls the result to it, keeps
+   going that way and closes the opposite one; a mutant passed over twice (or marked «surely not» once) closes its
+   direction; when both are closed the jump shrinks to a quarter of the range once, then the parameter is settled.
+   The ninth tile is the result as it is: choosing it says the mutants are no better.
+   The start comes from the 768 tiles of perf.js. These definitions replace those of the same name in perf.js. */
 S_PAGES=10;
-/* from the 768 tiles: jolts of the swirls on beats — clearly not (liked 20% at low, 8% at high); swirls growing with
-   energy and swirls in the base — more «surely not»; their steady drift, points, glow, grain in the middle — more liked */
-var P_START=[0.65,0.6,0.62,0.5,0.6,0.55,0.2,0.1,0.65,0.5,0.55,0.45,0.25,0.3,0.3];
-function perfStore(){if(!store.snd2)store.snd2={v:2,m:P_START.slice(),series:1,page:0,log:[],cur:null,order:[]};var S=store.snd2;
-  if((S.v||1)<2){S.soup={m:S.m,s:S.s,pages:S.pages||0};S.m=P_START.slice();delete S.s;S.v=2;S.series=1;S.page=0;S.cur=null;S.log=[];}
-  if(!S.st){S.st=P_GENES.map(function(){return 0.3;});S.nt=P_GENES.map(function(){return 0;});S.ind=P_GENES.map(function(){return 0;});S.fz=P_GENES.map(function(){return 0;});}
+/* a 16th parameter (appended, so earlier logs keep their order): the light withdraws when the sound falls away */
+P_GENES.push(['dusk','сумерки: свет уходит, когда звук стихает',0.5]);
+var P_START=[0.65,0.6,0.62,0.5,0.6,0.55,0.2,0.1,0.65,0.5,0.55,0.45,0.25,0.3,0.3,0.5];
+function perfStore(){if(!store.snd2)store.snd2={v:4,m:P_START.slice(),series:1,page:0,log:[],cur:null,order:[]};var S=store.snd2,z=function(){return P_GENES.map(function(){return 0;});};
+  if((S.v||1)<2){S.soup={m:S.m,s:S.s,pages:S.pages||0};S.m=P_START.slice();delete S.s;S.series=1;S.page=0;S.log=[];}
+  while(S.m.length<P_GENES.length)S.m.push(P_START[S.m.length]);
+  if((S.v||1)<4||!S.fu){S.st=P_GENES.map(function(){return 0.5;});S.nt=z();S.fz=z();S.fu=z();S.fd=z();S.ld=z();S.lk=z();S.ch=[];S.cur=null;S.v=4;}
   return S;}
 function sndStore(){return perfStore();}
-function pSettled(S,i){return (S.fz[i]||S.st[i]<=0.1)?1:0;}
-function pLevels(m,d){var lo=m-d,hi=m+d;if(lo<0){lo=0;m=d;hi=Math.min(1,2*d);}else if(hi>1){hi=1;m=1-d;lo=Math.max(0,1-2*d);}return [lo,m,hi].map(function(v){return +v.toFixed(2);});}
+function pSettled(S,i){return S.fz[i]?1:0;}
+function pDone(S){var n=0;P_GENES.forEach(function(_,i){n+=pSettled(S,i);});return n;}
 function pTile(g){return {g:g,mv:{},evoT:0,k0:0,ev:{},fs:0,parts:[]};}
-function pGenome(S,k,v){var g={};P_GENES.forEach(function(x,i){g[x[0]]=S.m[i];});if(k!=null)g[P_GENES[k][0]]=v;return g;}
+function pGenome(S,k,v){var g={};P_GENES.forEach(function(x,i){g[x[0]]=S.m[i];});if(k!=null&&k>=0)g[P_GENES[k][0]]=v;return g;}
+/* which way a parameter jumps: on, the way it was last liked; else the way tried less; else towards the farther end */
+function pThr(S,k){return S.st[k]>0.3?2:1;}   /* the bold jump gets two chances, the fine one a single */
+function pDir(S,k){var m=S.m[k],th=pThr(S,k),up=m<0.97&&S.fu[k]<th,dn=m>0.03&&S.fd[k]<th,d=S.ld[k]||0;
+  if(!d)d=S.fu[k]!==S.fd[k]?(S.fu[k]<S.fd[k]?1:-1):(m<0.5?1:-1);
+  if(d>0&&!up&&dn)d=-1;else if(d<0&&!dn&&up)d=1;return d;}
 function sndNewPage(){var S=sndStore();if(!SND.ex.length)return;
   S.order=(S.order||[]).filter(function(id){return !!sndExOf(id);});
   if(!S.order.length){S.order=SND.ex.map(function(x){return x.id;});for(var i=S.order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=S.order[i];S.order[i]=S.order[j];S.order[j]=t;}}
-  /* the three parameters least tested among the undecided ones; decided ones come back only for a check */
-  var rk=P_GENES.map(function(){return Math.random();}),idx=P_GENES.map(function(_,q){return q;}).sort(function(a,b){return (pSettled(S,a)-pSettled(S,b))||(S.nt[a]-S.nt[b])||(rk[a]-rk[b]);}),ks=idx.slice(0,3);
-  var lv=ks.map(function(k){var L=pLevels(S.m[k],pSettled(S,k)?0.15:Math.max(0.12,S.st[k]));return Math.random()<0.5?L:L.slice().reverse();});
-  S.cur={ex:S.order.shift(),seed:newSeed(),pi:Math.floor(Math.random()*RECIPE_FAVS.length),ks:ks,lv:lv};save();sndStartPage();}
-function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex||!c.ks){S.cur=null;return sndNewPage();}
-  var gs=[];c.ks.forEach(function(k,r){c.lv[r].forEach(function(v){gs.push(pGenome(S,k,v));});});
-  SND.page={ex:c.ex,seed:c.seed,pi:c.pi,ks:c.ks,lv:c.lv,gs:gs,sel:{},rej:{}};
+  var rk=P_GENES.map(function(){return Math.random();}),idx=P_GENES.map(function(_,q){return q;}).sort(function(a,b){return (pSettled(S,a)-pSettled(S,b))||(S.nt[a]-S.nt[b])||(rk[a]-rk[b]);}).slice(0,PER-1);
+  /* bold: while a parameter is still being placed, its mutant goes all the way — nothing or full */
+  var tl=idx.map(function(k){var d=pDir(S,k),stp=pSettled(S,k)?0.25:S.st[k];return {k:k,d:d,v:stp>=0.5?(d>0?1:0):+clamp(S.m[k]+d*stp,0,1).toFixed(2)};});
+  tl.push({k:-1,d:0,v:0});for(i=tl.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=tl[i];tl[i]=tl[j];tl[j]=t;}
+  S.cur={ex:S.order.shift(),seed:newSeed(),pi:Math.floor(Math.random()*RECIPE_FAVS.length),ks:tl.map(function(x){return x.k;}),vs:tl.map(function(x){return x.v;}),ds:tl.map(function(x){return x.d;})};save();sndStartPage();}
+function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex||!c.ks||!c.vs){S.cur=null;return sndNewPage();}
+  var gs=c.ks.map(function(k,i){return pGenome(S,k,c.vs[i]);});
+  SND.page={ex:c.ex,seed:c.seed,pi:c.pi,ks:c.ks,vs:c.vs,ds:c.ds,gs:gs,sel:{},rej:{}};
   try{SND.B=sndBase(c.seed,c.pi);}catch(e){SND.B=null;}
-  SND.tiles=gs.map(pTile);SND.tiles[PER]=pTile(pGenome(S));   /* the tenth, unseen in the grid: the result so far */
+  SND.tiles=gs.map(pTile);SND.tiles[PER]=pTile(pGenome(S));   /* the tenth, unseen in the grid: the result, for «Результат» */
   SND.tStart=performance.now();SND.last=0;sndPlay(ex);sndUI();}
-function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy||!P.ks)return;sndAC();var ex=sndExOf(P.ex),marks=[],any=false,i,m0=S.m.slice();
-  for(i=0;i<PER;i++){marks.push(P.sel[i]?1:(P.rej&&P.rej[i]?-1:0));if(marks[i])any=true;}
-  P.ks.forEach(function(k,r){var L=P.lv[r],liked=[],rejd=[],srt=L.slice().sort(function(a,b){return a-b;}),lo=srt[0],mid=srt[1],hi=srt[2],d=(hi-lo)/2,was=pSettled(S,k);
-    for(var c=0;c<3;c++){var v=marks[3*r+c];if(v>0)liked.push(L[c]);if(v<0)rejd.push(L[c]);}
-    S.nt[k]++;
-    if(liked.length){var tg=liked.reduce(function(a,b){return a+b;},0)/liked.length,sure=liked.length===1&&(liked[0]===mid||liked[0]===0||liked[0]===1);
-      S.m[k]=clamp(S.m[k]+0.7*(tg-S.m[k]),0,1);S.ind[k]=0;S.fz[k]=0;
-      if(was&&!(liked.length===1&&liked[0]===mid))S.st[k]=0.16;else S.st[k]=Math.max(0.06,S.st[k]*(sure?0.6:0.8));}
-    else if(rejd.length){var rl=rejd.indexOf(lo)>=0,rh=rejd.indexOf(hi)>=0;S.ind[k]=0;
-      if(rl&&rh)S.st[k]=Math.max(0.06,S.st[k]*0.6);else if(rl)S.m[k]=clamp(S.m[k]+0.35*d,0,1);else if(rh)S.m[k]=clamp(S.m[k]-0.35*d,0,1);}
-    else if(any){S.ind[k]++;if(S.ind[k]>=2)S.fz[k]=1;}
-    S.m[k]=+S.m[k].toFixed(3);S.st[k]=+S.st[k].toFixed(3);});
-  var row={t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,ks:P.ks,lv:P.lv,l:marks,m:m0};
+function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy||!P.ks||!P.vs)return;sndAC();var ex=sndExOf(P.ex),marks=[],any=false,i,m0=S.m.slice(),champ=0;
+  for(i=0;i<PER;i++){marks.push(P.sel[i]?1:(P.rej&&P.rej[i]?-1:0));if(marks[i])any=true;if(P.ks[i]<0)champ=marks[i];}
+  if(any){P.ks.forEach(function(k,t){if(k<0)return;var v=P.vs[t],d=P.ds[t],mk=marks[t];S.nt[k]++;
+      if(mk>0){var nm=S.m[k]+0.7*(v-S.m[k]);if(Math.abs(v-nm)<0.12)nm=v;S.m[k]=+clamp(nm,0,1).toFixed(3);
+        S.ld[k]=d;S.lk[k]++;if(d>0){S.fu[k]=0;S.fd[k]=2;}else{S.fd[k]=0;S.fu[k]=2;}if(S.fz[k]){S.fz[k]=0;S.st[k]=0.25;}}
+      else{var f=mk<0?2:1;if(d>0)S.fu[k]+=f;else S.fd[k]+=f;if(S.ld[k]===d)S.ld[k]=0;}
+      var th=pThr(S,k),upF=S.fu[k]>=th||S.m[k]>=0.97,dnF=S.fd[k]>=th||S.m[k]<=0.03;
+      if(upF&&dnF){S.ld[k]=0;if(S.st[k]>0.3){S.st[k]=0.25;S.fu[k]=0;S.fd[k]=0;}else S.fz[k]=1;}});
+    S.ch.push(champ>0?1:0);if(S.ch.length>30)S.ch=S.ch.slice(-30);}
+  var row={t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,ks:P.ks,vs:P.vs,ds:P.ds,l:marks,m:m0};
   S.log.push(row);if(S.log.length>150)S.log=S.log.slice(-150);S.q=(S.q||[]).concat([row]).slice(-300);S.pages2=(S.pages2||0)+1;
   S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
   sndNewPage();if(end)sndSummary(true);}
 function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
   var batch=(S.q||[]).slice(),soup=batch.filter(function(r){return !r.ks;}),pr=batch.filter(function(r){return !!r.ks;}),p=Promise.resolve();
   if(soup.length)p=p.then(function(){return ghPut('pick/sound/perf/'+soup[0].t+'-'+soup.length+'.json',soup,'perf pages');});
-  if(pr.length)p=p.then(function(){return ghPut('pick/sound/probe/'+pr[0].t+'-'+pr.length+'.json',pr,'probe pages s'+S.series);});
+  if(pr.length)p=p.then(function(){return ghPut('pick/sound/probe/'+pr[0].t+'-'+pr.length+'.json',pr,'mutant pages s'+S.series);});
   p.then(function(){S.q=(S.q||[]).slice(batch.length);save();
-      return ghPut('pick/sound/probe.json',{v:2,updated:Date.now(),series:S.series,pages:S.pages2||0,genes:P_GENES.map(function(x){return x[0];}),m:S.m,st:S.st,nt:S.nt,fz:S.fz,soup:S.soup,
-        excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start,beats:x.nk,bp:x.bp};})},'probe s'+S.series+' p'+S.page);})
+      return ghPut('pick/sound/probe.json',{v:4,updated:Date.now(),series:S.series,pages:S.pages2||0,genes:P_GENES.map(function(x){return x[0];}),m:S.m,st:S.st,nt:S.nt,fz:S.fz,lk:S.lk,ch:S.ch,soup:S.soup,
+        excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start,beats:x.nk,bp:x.bp};})},'mutants s'+S.series+' p'+S.page);})
     .then(function(){SND.syncing=false;}).catch(function(){SND.syncing=false;});}
 
-/* rows stand apart, so a row reads as one thing */
-function sndLayout(){var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('sGridWrap'),cs=getComputedStyle(wrap),gap=6,rg=14;
-  var W=wrap.clientWidth,H=wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);if(3*h+2*rg>H){h=Math.floor((H-2*rg)/3);w=Math.floor(h*ar);}
-  SND.tw=Math.max(30,w);SND.th=Math.max(60,h);var g=$('sGrid');g.style.gridTemplateColumns='repeat(3,'+SND.tw+'px)';g.style.rowGap=rg+'px';
-  document.querySelectorAll('#sGrid .tile').forEach(function(t){t.style.width=SND.tw+'px';t.style.height=SND.th+'px';});}
-function pDone(S){var n=0;P_GENES.forEach(function(_,i){n+=pSettled(S,i);});return n;}
 function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0,nx=0;
   document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]),x=!!(P&&P.rej&&P.rej[i]);if(on)n++;if(x)nx++;t.classList.toggle('sel',on);t.classList.toggle('rej',x);});
   $('sInfo').textContent=ex?('решено '+pDone(S)+' из '+P_GENES.length+' · '+(S.page+1)+'/'+S_PAGES+' · '+ex.track):'';
   $('sNext').textContent=n?('Отмечено '+n+' — дальше'):(nx?'Дальше':'Ни одна — дальше');
-  $('sHint').textContent='Ряд — один параметр в трёх вариантах. Тап — лучший в ряду. Двойной тап — точно не то. Пустой ряд — без разницы.';
+  $('sHint').textContent='Каждая плитка выделяется чем-то одним, одна — как есть. Тап — нравится. Двойной тап — точно не то.';
   var empty=!SND.ex.length||SND.busy;$('sEmpty').classList.toggle('on',empty);$('sEmpty').classList.toggle('busy',!!SND.busy);
   if(!SND.busy&&!SND.ex.length){var b=$('sEmpty').querySelector('b'),p=$('sEmpty').querySelector('p');if(b)b.textContent='Выберите песни';
     if(p)p.textContent='До 6 песен сразу. Приложение вырежет из каждой отрывки по 24 секунды. Музыка остаётся на этом устройстве.';}}
 function sndSoloMark(){var P=SND.page,i=SND.solo;if(!P||i<0)return;
   $('sFullIdx').textContent=i>=PER?'результат на сейчас · тап — назад':(i+1)+' / '+PER+(P.sel[i]?'  ✓':'')+(P.rej&&P.rej[i]?'  ✕':'');}
-function sndSummary(seriesEnd){var S=sndStore(),done=pDone(S),all=done>=P_GENES.length;
-  var h='<h3>'+(all?'Всё определено':(seriesEnd?'Серия пройдена':'Итоги'))+'</h3><p class="muted">Решено '+done+' из '+P_GENES.length+'. Страниц: '+(S.pages2||0)+'. ● решено · ○ без разницы · … ещё ищем.</p>';
-  P_GENES.forEach(function(x,i){var mark=S.fz[i]?'○':(S.st[i]<=0.1?'●':'…');
-    h+='<div class="sRow"><span>'+x[1]+'</span><i><b style="width:'+Math.round(S.m[i]*100)+'%;'+(S.fz[i]?'opacity:.35':'')+'"></b></i><em>'+Math.round(S.m[i]*100)+' '+mark+'</em></div>';});
-  h+='<p class="muted">'+(all?'Дальше приложение только перепроверяет решённое. Посмотрите «Результат».':'Кнопка «Результат» показывает на весь экран, что получается сейчас.')+'</p>'+
+function sndSummary(seriesEnd){var S=sndStore(),done=pDone(S),all=done>=P_GENES.length,last=S.ch.slice(-10),cw=last.reduce(function(a,b){return a+b;},0);
+  var h='<h3>'+(all?'Всё решено':(seriesEnd?'Серия пройдена':'Итоги'))+'</h3><p class="muted">Решено '+done+' из '+P_GENES.length+'. Страниц: '+(S.pages2||0)+'. ● решено · … ещё ищем. Справа значение параметра, в скобках — сколько раз вы выбрали его сдвиг.</p>';
+  P_GENES.forEach(function(x,i){h+='<div class="sRow"><span>'+x[1]+'</span><i><b style="width:'+Math.round(S.m[i]*100)+'%"></b></i><em>'+Math.round(S.m[i]*100)+' ('+(S.lk[i]||0)+') '+(S.fz[i]?'●':'…')+'</em></div>';});
+  h+='<p class="muted">Плитку «как есть» вы выбрали '+cw+' раз за последние '+last.length+' страниц с отметками. Чем чаще, тем ближе результат к тому, что нравится. Кнопка «Результат» показывает его на весь экран.</p>'+
      '<div class="rRow"><button class="btn danger" id="sClear">Убрать музыку</button><button class="btn primary" id="sSumOk" style="flex:1">Продолжить</button></div>';
   $('sSumBox').innerHTML=h;$('sSum').classList.add('on');
   $('sSumOk').onclick=function(){$('sSum').classList.remove('on');sndAC();};
@@ -2224,7 +2226,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0401';
+var APP_VERSION='2026.12.20-0414';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
