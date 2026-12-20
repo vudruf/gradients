@@ -161,7 +161,7 @@ body.live #lvBtns{display:flex}
     <div id="sEmpty"><div class="sE"><b>Выберите 1–3 композиции</b><p class="muted">Приложение само найдёт в них характерные отрывки: нарастание, плотное место, спад, ритм. Музыка остаётся на этом устройстве и никуда не отправляется.</p><div class="btn primary" id="sPick">Выбрать музыку<input type="file" id="sFile2" multiple accept="audio/*,.wav,.wave,.mp3,.m4a,.aac,.flac,.aif,.aiff,.caf,.ogg,.opus"></div><p class="muted" id="sStatus"></p></div></div>
   </div>
   <div id="sCtl"><div id="sProg"><i id="sBar"></i></div>
-    <div class="rRow"><button class="btn" id="sSumBtn">Итоги</button><button class="btn primary" id="sNext" style="flex:1">Ни одна — дальше</button></div>
+    <div class="rRow"><button class="btn" id="sSumBtn">Итоги</button><button class="btn" id="sChampBtn">Результат</button><button class="btn primary" id="sNext" style="flex:1">Ни одна — дальше</button></div>
     <div class="muted" id="sHint">Тап — чувствует музыку. Двойной тап — точно не то. Удержание — на весь экран.</div></div>
   <div id="sSum"><div id="sSumBox"></div></div>
 </div>
@@ -1074,7 +1074,7 @@ function sndSummary(seriesEnd){var S=sndStore(),rows=S_KINDS.map(function(k){ret
   $('sFull').addEventListener('mousedown',function(){if(Date.now()-(SND.lastTouch||0)>800)SND.soloArm=true;});
   $('sFull').addEventListener('click',function(ev){if(!SND.soloArm)return;   /* the click that ends the long press opening it */
     var w=$('sFull').clientWidth||1,x=ev.clientX/w;
-    if(x<0.35||x>0.65){SND.solo=(SND.solo+(x<0.35?PER-1:1))%PER;SND.last=0;sndSoloMark();return;}
+    if(SND.solo<PER&&(x<0.35||x>0.65)){SND.solo=(SND.solo+(x<0.35?PER-1:1))%PER;SND.last=0;sndSoloMark();return;}
     SND.solo=-1;$('sFull').classList.remove('on');SND.last=0;});
   document.addEventListener('visibilitychange',function(){if(document.hidden&&SND.ac&&store&&store.screen==='snd'){try{SND.ac.suspend();}catch(e){}}});
 })();
@@ -1270,6 +1270,95 @@ function sndSummary(seriesEnd){var S=sndStore(),pages=S.pages||S.log.length,cl=S
   $('sSumBox').innerHTML=h;$('sSum').classList.add('on');
   $('sSumOk').onclick=function(){$('sSum').classList.remove('on');sndAC();};
   $('sClear').onclick=function(){sndStop();sndDbClear().then(function(){SND.ex=[];var S2=sndStore();S2.cur=null;S2.order=[];save();$('sSum').classList.remove('on');sndResume();});};}
+
+/* ===== «Звук», этап 2б: тройки. =====
+   What 96 pages of whole performances (perf.js) showed: the search did not converge. The share of liked tiles stayed
+   at 14% from page 24 on; an empty page widened the search (43% of pages were empty), so tiles stayed almost random;
+   and with 15 genes changing at once the genes explained little of a mark (AUC 0.6). The marks themselves are sound
+   (the silent control: 1 like, 59 «surely not» in 96 pages).
+   So one thing changes at a time, as in the probes of Отбор: a page is three rows, each row is ONE parameter at three
+   levels around its current value, everything else equal. A mark in a row moves that parameter and narrows its step;
+   two rows left empty (on pages where something else was marked) retire a parameter as «no difference».
+   The start is taken from those 96 pages (768 tiles). These definitions replace the ones of the same name in perf.js. */
+S_PAGES=10;
+/* from the 768 tiles: jolts of the swirls on beats — clearly not (liked 20% at low, 8% at high); swirls growing with
+   energy and swirls in the base — more «surely not»; their steady drift, points, glow, grain in the middle — more liked */
+var P_START=[0.65,0.6,0.62,0.5,0.6,0.55,0.2,0.1,0.65,0.5,0.55,0.45,0.25,0.3,0.3];
+function perfStore(){if(!store.snd2)store.snd2={v:2,m:P_START.slice(),series:1,page:0,log:[],cur:null,order:[]};var S=store.snd2;
+  if((S.v||1)<2){S.soup={m:S.m,s:S.s,pages:S.pages||0};S.m=P_START.slice();delete S.s;S.v=2;S.series=1;S.page=0;S.cur=null;S.log=[];}
+  if(!S.st){S.st=P_GENES.map(function(){return 0.3;});S.nt=P_GENES.map(function(){return 0;});S.ind=P_GENES.map(function(){return 0;});S.fz=P_GENES.map(function(){return 0;});}
+  return S;}
+function sndStore(){return perfStore();}
+function pSettled(S,i){return (S.fz[i]||S.st[i]<=0.1)?1:0;}
+function pLevels(m,d){var lo=m-d,hi=m+d;if(lo<0){lo=0;m=d;hi=Math.min(1,2*d);}else if(hi>1){hi=1;m=1-d;lo=Math.max(0,1-2*d);}return [lo,m,hi].map(function(v){return +v.toFixed(2);});}
+function pTile(g){return {g:g,mv:{},evoT:0,k0:0,ev:{},fs:0,parts:[]};}
+function pGenome(S,k,v){var g={};P_GENES.forEach(function(x,i){g[x[0]]=S.m[i];});if(k!=null)g[P_GENES[k][0]]=v;return g;}
+function sndNewPage(){var S=sndStore();if(!SND.ex.length)return;
+  S.order=(S.order||[]).filter(function(id){return !!sndExOf(id);});
+  if(!S.order.length){S.order=SND.ex.map(function(x){return x.id;});for(var i=S.order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=S.order[i];S.order[i]=S.order[j];S.order[j]=t;}}
+  /* the three parameters least tested among the undecided ones; decided ones come back only for a check */
+  var rk=P_GENES.map(function(){return Math.random();}),idx=P_GENES.map(function(_,q){return q;}).sort(function(a,b){return (pSettled(S,a)-pSettled(S,b))||(S.nt[a]-S.nt[b])||(rk[a]-rk[b]);}),ks=idx.slice(0,3);
+  var lv=ks.map(function(k){var L=pLevels(S.m[k],pSettled(S,k)?0.15:Math.max(0.12,S.st[k]));return Math.random()<0.5?L:L.slice().reverse();});
+  S.cur={ex:S.order.shift(),seed:newSeed(),pi:Math.floor(Math.random()*RECIPE_FAVS.length),ks:ks,lv:lv};save();sndStartPage();}
+function sndStartPage(){var S=sndStore(),c=S.cur,ex=c&&sndExOf(c.ex);if(!ex||!c.ks){S.cur=null;return sndNewPage();}
+  var gs=[];c.ks.forEach(function(k,r){c.lv[r].forEach(function(v){gs.push(pGenome(S,k,v));});});
+  SND.page={ex:c.ex,seed:c.seed,pi:c.pi,ks:c.ks,lv:c.lv,gs:gs,sel:{},rej:{}};
+  try{SND.B=sndBase(c.seed,c.pi);}catch(e){SND.B=null;}
+  SND.tiles=gs.map(pTile);SND.tiles[PER]=pTile(pGenome(S));   /* the tenth, unseen in the grid: the result so far */
+  SND.tStart=performance.now();SND.last=0;sndPlay(ex);sndUI();}
+function sndSubmit(){var S=sndStore(),P=SND.page;if(!P||SND.busy||!P.ks)return;sndAC();var ex=sndExOf(P.ex),marks=[],any=false,i,m0=S.m.slice();
+  for(i=0;i<PER;i++){marks.push(P.sel[i]?1:(P.rej&&P.rej[i]?-1:0));if(marks[i])any=true;}
+  P.ks.forEach(function(k,r){var L=P.lv[r],liked=[],rejd=[],srt=L.slice().sort(function(a,b){return a-b;}),lo=srt[0],mid=srt[1],hi=srt[2],d=(hi-lo)/2,was=pSettled(S,k);
+    for(var c=0;c<3;c++){var v=marks[3*r+c];if(v>0)liked.push(L[c]);if(v<0)rejd.push(L[c]);}
+    S.nt[k]++;
+    if(liked.length){var tg=liked.reduce(function(a,b){return a+b;},0)/liked.length,sure=liked.length===1&&(liked[0]===mid||liked[0]===0||liked[0]===1);
+      S.m[k]=clamp(S.m[k]+0.7*(tg-S.m[k]),0,1);S.ind[k]=0;S.fz[k]=0;
+      if(was&&!(liked.length===1&&liked[0]===mid))S.st[k]=0.16;else S.st[k]=Math.max(0.06,S.st[k]*(sure?0.6:0.8));}
+    else if(rejd.length){var rl=rejd.indexOf(lo)>=0,rh=rejd.indexOf(hi)>=0;S.ind[k]=0;
+      if(rl&&rh)S.st[k]=Math.max(0.06,S.st[k]*0.6);else if(rl)S.m[k]=clamp(S.m[k]+0.35*d,0,1);else if(rh)S.m[k]=clamp(S.m[k]-0.35*d,0,1);}
+    else if(any){S.ind[k]++;if(S.ind[k]>=2)S.fz[k]=1;}
+    S.m[k]=+S.m[k].toFixed(3);S.st[k]=+S.st[k].toFixed(3);});
+  var row={t:Date.now(),s:S.series,p:S.page+1,tr:ex?ex.track:'',ex:ex?ex.kind:'',pi:P.pi,ks:P.ks,lv:P.lv,l:marks,m:m0};
+  S.log.push(row);if(S.log.length>150)S.log=S.log.slice(-150);S.q=(S.q||[]).concat([row]).slice(-300);S.pages2=(S.pages2||0)+1;
+  S.page++;S.cur=null;var end=S.page>=S_PAGES;if(end){S.page=0;S.series++;}save();sndSync(end);
+  sndNewPage();if(end)sndSummary(true);}
+function sndSync(force){try{if(inArtifact()||!ghToken())return;}catch(e){return;}var S=sndStore();if(!force&&S.page%4!==0)return;if(SND.syncing)return;SND.syncing=true;
+  var batch=(S.q||[]).slice(),soup=batch.filter(function(r){return !r.ks;}),pr=batch.filter(function(r){return !!r.ks;}),p=Promise.resolve();
+  if(soup.length)p=p.then(function(){return ghPut('pick/sound/perf/'+soup[0].t+'-'+soup.length+'.json',soup,'perf pages');});
+  if(pr.length)p=p.then(function(){return ghPut('pick/sound/probe/'+pr[0].t+'-'+pr.length+'.json',pr,'probe pages s'+S.series);});
+  p.then(function(){S.q=(S.q||[]).slice(batch.length);save();
+      return ghPut('pick/sound/probe.json',{v:2,updated:Date.now(),series:S.series,pages:S.pages2||0,genes:P_GENES.map(function(x){return x[0];}),m:S.m,st:S.st,nt:S.nt,fz:S.fz,soup:S.soup,
+        excerpts:SND.ex.map(function(x){return {id:x.id,track:x.track,kind:x.kind,start:x.start,beats:x.nk,bp:x.bp};})},'probe s'+S.series+' p'+S.page);})
+    .then(function(){SND.syncing=false;}).catch(function(){SND.syncing=false;});}
+
+/* rows stand apart, so a row reads as one thing */
+function sndLayout(){var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('sGridWrap'),cs=getComputedStyle(wrap),gap=6,rg=14;
+  var W=wrap.clientWidth,H=wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  var w=Math.floor((W-2*gap)/3),h=Math.floor(w/ar);if(3*h+2*rg>H){h=Math.floor((H-2*rg)/3);w=Math.floor(h*ar);}
+  SND.tw=Math.max(30,w);SND.th=Math.max(60,h);var g=$('sGrid');g.style.gridTemplateColumns='repeat(3,'+SND.tw+'px)';g.style.rowGap=rg+'px';
+  document.querySelectorAll('#sGrid .tile').forEach(function(t){t.style.width=SND.tw+'px';t.style.height=SND.th+'px';});}
+function pDone(S){var n=0;P_GENES.forEach(function(_,i){n+=pSettled(S,i);});return n;}
+function sndUI(){var S=sndStore(),P=SND.page,ex=P&&sndExOf(P.ex),n=0,nx=0;
+  document.querySelectorAll('#sGrid .tile').forEach(function(t,i){var on=!!(P&&P.sel[i]),x=!!(P&&P.rej&&P.rej[i]);if(on)n++;if(x)nx++;t.classList.toggle('sel',on);t.classList.toggle('rej',x);});
+  $('sInfo').textContent=ex?('решено '+pDone(S)+' из '+P_GENES.length+' · '+(S.page+1)+'/'+S_PAGES+' · '+ex.track):'';
+  $('sNext').textContent=n?('Отмечено '+n+' — дальше'):(nx?'Дальше':'Ни одна — дальше');
+  $('sHint').textContent='Ряд — один параметр в трёх вариантах. Тап — лучший в ряду. Двойной тап — точно не то. Пустой ряд — без разницы.';
+  var empty=!SND.ex.length||SND.busy;$('sEmpty').classList.toggle('on',empty);$('sEmpty').classList.toggle('busy',!!SND.busy);
+  if(!SND.busy&&!SND.ex.length){var b=$('sEmpty').querySelector('b'),p=$('sEmpty').querySelector('p');if(b)b.textContent='Выберите песни';
+    if(p)p.textContent='До 6 песен сразу. Приложение вырежет из каждой отрывки по 24 секунды. Музыка остаётся на этом устройстве.';}}
+function sndSoloMark(){var P=SND.page,i=SND.solo;if(!P||i<0)return;
+  $('sFullIdx').textContent=i>=PER?'результат на сейчас · тап — назад':(i+1)+' / '+PER+(P.sel[i]?'  ✓':'')+(P.rej&&P.rej[i]?'  ✕':'');}
+function sndSummary(seriesEnd){var S=sndStore(),done=pDone(S),all=done>=P_GENES.length;
+  var h='<h3>'+(all?'Всё определено':(seriesEnd?'Серия пройдена':'Итоги'))+'</h3><p class="muted">Решено '+done+' из '+P_GENES.length+'. Страниц: '+(S.pages2||0)+'. ● решено · ○ без разницы · … ещё ищем.</p>';
+  P_GENES.forEach(function(x,i){var mark=S.fz[i]?'○':(S.st[i]<=0.1?'●':'…');
+    h+='<div class="sRow"><span>'+x[1]+'</span><i><b style="width:'+Math.round(S.m[i]*100)+'%;'+(S.fz[i]?'opacity:.35':'')+'"></b></i><em>'+Math.round(S.m[i]*100)+' '+mark+'</em></div>';});
+  h+='<p class="muted">'+(all?'Дальше приложение только перепроверяет решённое. Посмотрите «Результат».':'Кнопка «Результат» показывает на весь экран, что получается сейчас.')+'</p>'+
+     '<div class="rRow"><button class="btn danger" id="sClear">Убрать музыку</button><button class="btn primary" id="sSumOk" style="flex:1">Продолжить</button></div>';
+  $('sSumBox').innerHTML=h;$('sSum').classList.add('on');
+  $('sSumOk').onclick=function(){$('sSum').classList.remove('on');sndAC();};
+  $('sClear').onclick=function(){sndStop();sndDbClear().then(function(){SND.ex=[];var S2=sndStore();S2.cur=null;S2.order=[];save();$('sSum').classList.remove('on');sndResume();});};}
+(function(){var b=document.getElementById('sChampBtn');if(!b)return;
+  b.addEventListener('click',function(){sndAC();if(SND.page&&SND.B&&SND.tiles[PER]){SND.tiles[PER]=pTile(pGenome(sndStore()));sndSolo(PER);}});})();
 
 /* ===================== ОТБОР: интерактивная эволюция ===================== */
 var store=null;
@@ -2135,7 +2224,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-0332';
+var APP_VERSION='2026.12.20-0401';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
