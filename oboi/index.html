@@ -2321,7 +2321,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-1306';
+var APP_VERSION='2026.12.20-1312';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -2705,6 +2705,19 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={};for(var k in B)st[k]=B[
   else if(LV.fl){if(!(B.flow.warp>0)){st.flow.scale=2.1;st.flow.bands=0.62;}LV.fl.w*=0.95;LV.fl.d*=0.95;st.flow.warp=Math.max(B.flow.warp||0,LV.fl.w);st.flow.dens=Math.max(B.flow.dens||0,LV.fl.d);}
   LV.evoT+=dt*0.09*(1+3*e.mid+2*kick+2.5*Vp);st.flow.evo=LV.evo0+LV.evoT;
   st.grain=B.grain*(1+1.6*e.high);
+  /* v4: the waves of v3 stay as they were; on top, what the «Звук» pairs chose (20.12): points on beats as bursts of
+     the local colour's saturation (often: 0.99), the flows drifting on with energy (0.86), and grain carried along
+     streams like dust instead of a fixed or jumping pattern */
+  var E=heard?clamp(0.5*e.loud+0.5*clamp(V,0,1),0,1):0,asp=st.pts.length?fmtOf(store.fmt).w/fmtOf(store.fmt).h:1;
+  LV.fs=(LV.fs||0)+dt*0.004*0.86*(0.2+1.6*E);st.flow.seed=(B.flow.seed||0)+LV.fs;
+  LV.gs=(LV.gs||0)+dt*0.0005*(0.2+1.6*E);LV.gT=(LV.gT||0)+dt*(0.35+1.3*E);st.gOff=[LV.gs*37.3/asp,LV.gs*61.7];st.gT=LV.gT;
+  var bk=heard&&e.kick>(LV.kb0||0)+0.3;LV.kb0=e.kick;LV.parts=LV.parts||[];var PP=LV.parts,room=MAXP-st.pts.length;
+  if(bk){for(var j=0;j<5&&PP.length<room;j++){var h=(LV.pn=(LV.pn||0)+1),px=0.1+0.8*lvHash(h,1,1.3),py=0.1+0.8*lvHash(h,2,4.7),near=st.pts[0],nd=9;
+      st.pts.forEach(function(q){var d=Math.hypot((q.x-px)*asp,q.y-py)/(q.r||0.3);if(d<nd){nd=d;near=q;}});
+      var Ln=hexToOklab(near.c),Cn=Math.hypot(Ln[1],Ln[2]),hu=Math.atan2(Ln[2],Ln[1]),Cx=Math.max(0.11,Math.min(0.3,Cn*1.9)),Lx=clamp(Ln[0],0.5,0.78);
+      PP.push({x:px,y:py,r:0.13*(0.8+0.4*lvHash(h,3,9.1)),c:labToHex([Lx,Cx*Math.cos(hu),Cx*Math.sin(hu)]),age:0,life:0.74});}}
+  LV.parts=PP.filter(function(q){q.age+=dt;return q.age<q.life;});
+  LV.parts.forEach(function(q){var u=q.age/q.life,fa=u<0.12?u/0.12:Math.pow(1-(u-0.12)/0.88,1.5);st.pts.push({x:q.x,y:q.y,r:q.r,a:Math.max(0.001,fa),c:q.c});});
   return st;}
 function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV.lr)return;
   if(now-LV.lastDraw<31&&!LV.rec)return;                    /* ~30 frames a second is plenty for slow light */
