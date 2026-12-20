@@ -1250,11 +1250,18 @@ function sndTileState(T,B,t,dt,e){var g=T.g,ev=T.ev,tA=0.01+0.45*g.att,tR=0.08+2
   st.soft=(B.soft||2)*(1+2*g.focus*E);
   /* swirls: present in the base or not, stronger with energy, moving with energy, jolted on beats, more fibrous with energy */
   var wb=0.55*g.base,w=wb+0.6*g.sw*E;
-  if(w>0.03){if(!((B.flow.warp||0)>0)){st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;st.flow.dens=0.15;}
+  /* «волна»: the flowing waves of Живые v3 (19.12) underneath — always present with sound, stirred harder by energy and
+     voltage, finer with highs, evolving with mids and beats. Measured against the tiles' own swirls, the larger wins. */
+  var gw=g.wave||0,fw=T.fw||(T.fw={w:0,d:0,s:0});
+  if(gw>0){var tw=clamp(0.38+0.3*Vp+0.25*ev.loud,0,0.95),td=clamp(0.3+0.4*ev.high,0,0.8);
+    fw.w+=(tw-fw.w)*Math.min(1,dt/0.5);fw.d+=(td-fw.d)*Math.min(1,dt/0.7);fw.s+=(ev.high-fw.s)*Math.min(1,dt/0.8);}
+  if(gw>0&&gw*fw.w>=w){if(!((B.flow.warp||0)>0)){st.flow.scale=2.1+1.3*fw.s;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;}else st.flow.scale=(B.flow.scale||1)*(1+0.35*fw.s);
+    st.flow.warp=clamp(gw*fw.w,0,0.95);st.flow.dens=Math.max(B.flow.dens||0,gw*fw.d);}
+  else if(w>0.03){if(!((B.flow.warp||0)>0)){st.flow.scale=2.1;st.flow.bands=0.62;st.flow.oct=5;st.flow.iter=2;st.flow.dens=0.15;}
     st.flow.warp=clamp(w,0,0.95);st.flow.bands=clamp((st.flow.bands||0.5)-0.3+0.75*g.bands*(0.3+0.7*E),0.05,0.97);st.flow.oct=Math.round(3+3*g.bands);}
   else{st.flow.warp=0;st.flow.dens=0;}
   T.fs+=dt*0.004*g.swDrift*(0.2+1.6*E);if(kick)T.fs+=0.005*g.swKick;st.flow.seed=(B.flow.seed||0)+T.fs;
-  T.evoT+=dt*0.14;st.flow.evo=(B.flow.evo||0)+T.evoT;
+  T.evoT+=dt*(0.14*(1-gw)+gw*0.09*(1+3*ev.mid+2*(kick?1:0)+2.5*Vp));st.flow.evo=(B.flow.evo||0)+T.evoT;
   /* grain: stronger with energy, and it travels with the swirls instead of staying on the glass */
   /* grain: drifts as one body slowly (no jumps on beats) and is carried along streams faster with energy (uGT) */
   T.gs=(T.gs||0)+dt*0.0005*(0.2+1.6*E);T.gT=(T.gT||0)+dt*(0.35+1.3*E);
@@ -1378,10 +1385,17 @@ function sndSummary(seriesEnd){var S=sndStore(),done=pDone(S),all=done>=P_GENES.
    music is not restarted every few seconds. Points on beats start low (rare accent) and are tested like the rest.
    These definitions replace those of the same name in sound.js, perf.js and probe.js. */
 var D_N=2,D_RUN=3;
+/* 17th parameter (20.12 18:15): the waves of Живые v3 underneath, on by default; the pairs tune responsiveness on top */
+P_GENES.push(['wave','волна Живых под картинкой',1]);P_START.push(1);
 function duelStore(){if(!store.snd3){var o=store.snd2&&store.snd2.m?store.snd2.m.slice():P_START.slice();while(o.length<P_GENES.length)o.push(P_START[o.length]);
     o[0]=0.15;var z=function(){return P_GENES.map(function(){return 0;});};
     store.snd3={v:1,m:o,st:P_GENES.map(function(){return 0.5;}),nt:z(),fz:z(),fu:z(),fd:z(),ld:z(),lk:z(),nd:z(),dead:z(),pages:0,log:[],q:[],cur:null,ctx:null,order:[],lastK:-1};}
-  return store.snd3;}
+  var S=store.snd3,z0=function(a,v){while(a.length<P_GENES.length)a.push(v);};
+  if(S.m.length<P_GENES.length){z0(S.m,1);z0(S.st,0.5);['nt','fz','fu','fd','ld','lk','nd','dead'].forEach(function(k){z0(S[k],0);});
+    /* with the wave underneath, earlier «no difference» verdicts are judged again */
+    S.dead=S.dead.map(function(){return 0;});S.nd=S.nd.map(function(){return 0;});S.fz=S.fz.map(function(){return 0;});S.st=S.st.map(function(){return 0.5;});
+    S.fu=S.fu.map(function(){return 0;});S.fd=S.fd.map(function(){return 0;});S.cur=null;}
+  return S;}
 function sndStore(){return duelStore();}
 function pThr(){return 1;}   /* a direct comparison is a clear answer: one refusal closes a direction */
 function sndLayout(){var f=fmtOf(store.fmt),ar=f.w/f.h,wrap=$('sGridWrap'),cs=getComputedStyle(wrap),gap=8;
@@ -2321,7 +2335,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-1312';
+var APP_VERSION='2026.12.20-1816';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
