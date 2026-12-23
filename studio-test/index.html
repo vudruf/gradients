@@ -81,8 +81,8 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
  </div>
 </div>
 <input type="file" id="fSong" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" hidden><input type="file" id="fLay" accept=".png,.svg,.webp,.jpg,.jpeg,image/*" multiple hidden><input type="file" id="fProj" accept=".molbert,.json,application/json" hidden>
-<script>window.STUDIO_V='2026.12.23-1953';window.PICTURE_V='20261223-1802-034740';window.STUDIO_TEST=true;</script>
-<script src="picture/20261223-1802-034740.js"></script>
+<script>window.STUDIO_V='2026.12.23-2009';window.PICTURE_V='20261223-2009-4c176b';window.STUDIO_TEST=true;</script>
+<script src="picture/20261223-2009-4c176b.js"></script>
 <script>"use strict";
 var Mp4Muxer = (() => {
   var __defProp = Object.defineProperty;
@@ -2136,7 +2136,7 @@ function drawTiles(){if(!TC)return;var gen=++tileGen,i=0;(function one(){if(gen!
 for(var ti=0;ti<9;ti++)(function(i){var b=document.createElement('button'),c=document.createElement('canvas');c.width=320;c.height=180;b.appendChild(c);b.setAttribute('aria-label','Основа '+(i+1));b.onclick=function(){PR.params.i=i;ui();touch(true);};$('tiles').appendChild(b);})(ti);
 
 /* --- controls --- */
-var SB=[['wave','Сила волны'],['speed','Скорость волны'],['drift','Дрейф течений'],['pulse','Пульс на ударах'],['pts','Точки на ударах'],['dust','Зерно-пыль'],['hue','Цвет за музыкой']];
+var SB=[['wave','Сила волны'],['speed','Скорость волны'],['drift','Дрейф течений'],['pulse','Пульс на ударах'],['pts','Точки на ударах'],['dust','Зерно-пыль'],['hue','Цвет за музыкой'],['glow','Свечение'],['flick','Мерцание под музыку'],['ramp','Переливы']];
 SB.forEach(function(x){var d=document.createElement('label');d.className='sl';d.innerHTML='<span>'+x[1]+'</span><input type="range" min="0" max="1" step="0.01" data-s="'+x[0]+'"><output></output>';$('sb').appendChild(d);});
 function seg(id,get,set){all('#'+id+' button',function(b){b.onclick=function(){set(b.dataset.v);ui();};});seg.list.push([id,get]);}seg.list=[];
 seg('comp',function(){return PR.params.comp;},function(v){PR.params.comp=v;touch(true);tilesSoon();});
