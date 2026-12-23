@@ -10,7 +10,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.
 button,input{font:inherit;color:inherit}
 #app{display:grid;grid-template-columns:minmax(0,1fr) 356px;height:100vh;height:100dvh}
 #left{display:flex;flex-direction:column;min-width:0;padding:16px 20px;gap:12px}
-#top{display:flex;align-items:center;gap:8px}#top h1{font-size:15px;font-weight:600;margin:0 auto 0 0}
+#top{display:flex;align-items:center;gap:8px}#top{flex-wrap:wrap}#top h1{font-size:15px;font-weight:600;margin:0 auto 0 0}
 .b{background:#222227;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .b:hover{background:#2b2b31}.b:disabled{opacity:.45;cursor:default}.b.main{background:var(--tx);color:#101012;border-color:var(--tx);font-weight:600}.b.main:hover{background:#fff}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -48,7 +48,8 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
 </style></head><body>
 <div id="app">
  <div id="left">
-  <div id="top"><h1>Студия</h1><span class="hint" style="margin:0">Проект</span><button class="b" id="open" aria-label="Открыть проект">Открыть</button><button class="b" id="save" aria-label="Сохранить проект">Сохранить</button></div>
+  <div id="top"><h1>Студия</h1><button class="b" id="open">Открыть настройки</button><button class="b" id="save">Сохранить настройки</button><button class="b main" id="toVid">Скачать видео</button></div>
+  <p class="hint warn" id="note" role="status" style="margin:0" hidden></p>
   <div id="stage"><canvas id="cv" width="16" height="9"></canvas><div id="sel" hidden></div></div>
   <div id="bar"><button class="b" id="play" aria-label="Играть" disabled></button><canvas id="wave"></canvas><div id="time">0:00</div></div>
  </div>
@@ -69,17 +70,17 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
    <div class="row"><button class="b" id="loupe" aria-pressed="false">Показать 1:1</button><span class="hint" style="margin:0">кусок кадра в точках 4K</span></div></section>
   <section><h2>Оформление</h2><button class="b" id="addL">Добавить PNG или SVG</button><div id="lays"></div><div id="layC" hidden></div>
    <div class="row"><label class="num">Из темноты, с<input type="number" id="fin" min="0" max="20" step="0.5"></label><label class="num">В темноту, с<input type="number" id="fout" min="0" max="20" step="0.5"></label></div></section>
-  <section><h2>Рендер</h2>
+  <section id="vid"><h2>Видео</h2>
    <div class="seg" id="size" style="margin-top:0"><button data-v="2160">4K</button><button data-v="1080">1080p</button></div>
    <div class="seg" id="what"><button data-v="all">Вся песня</button><button data-v="part">20 секунд</button><button data-v="grain">Проба зерна</button></div>
    <p class="hint" id="whatH"></p>
-   <div class="row"><button class="b main" id="go" disabled>Рендер</button><button class="b" id="stop" hidden>Остановить</button></div>
+   <div class="row"><button class="b main" id="go" disabled>Сделать видео (mp4)</button><button class="b" id="stop" hidden>Остановить</button></div>
    <div id="prog" hidden><i></i></div><p class="hint" id="rst" role="status"></p></section>
   <section><p class="hint" style="margin:0" id="ver"></p><button class="b" id="upd" hidden style="margin-top:8px">Перейти на новую картинку</button></section>
  </div>
 </div>
 <input type="file" id="fSong" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" hidden><input type="file" id="fLay" accept=".png,.svg,.webp,.jpg,.jpeg,image/*" multiple hidden><input type="file" id="fProj" accept=".molbert,.json,application/json" hidden>
-<script>window.STUDIO_V='2026.12.23-1807';window.PICTURE_V='20261223-1802-034740';</script>
+<script>window.STUDIO_V='2026.12.23-1927';window.PICTURE_V='20261223-1802-034740';</script>
 <script src="picture/20261223-1802-034740.js"></script>
 <script>"use strict";
 var Mp4Muxer = (() => {
@@ -2222,7 +2223,10 @@ cv.addEventListener('pointermove',function(e){if(!dg)return;var r=cv.getBounding
 /* --- project file, and quiet saving on this computer --- */
 function down(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},60000);}
 function base(){return song?song.name.replace(/\.[^.]+$/,''):'проект';}
-$('save').onclick=function(){down(new Blob([JSON.stringify(PR)],{type:'application/json'}),base()+'.molbert');};
+$('save').onclick=function(){down(new Blob([JSON.stringify(PR)],{type:'application/json'}),base()+' настройки.molbert');note('Сохранены настройки, это не видео. Вернуть их: «Открыть настройки». Видео: кнопка «Скачать видео».');};
+function note(t){$('note').textContent=t;$('note').hidden=!t;}
+$('toVid').onclick=function(){note('');$('vid').scrollIntoView({behavior:'smooth',block:'end'});if(!song)msg('Сначала выбери песню.',true);else $('go').focus({preventScroll:true});};
+if(!window.showSaveFilePicker)note('Для видео открой эту страницу в Chrome на компьютере. Здесь можно подобрать картинку, но целую песню в 4K этот браузер не запишет.');
 $('open').onclick=function(){$('fProj').click();};
 $('fProj').onchange=async function(){var f=this.files[0];this.value='';if(!f)return;try{await setProject(JSON.parse(await f.text()));msg('');saveSoon();}catch(e){msg('Проект не открылся: файл повреждён или это не проект Студии.',true);}};
 async function setProject(p){if(!p||p.app!=='molbert-studio'||!p.params||!Array.isArray(p.layers))throw new Error('project');
