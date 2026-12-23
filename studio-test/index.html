@@ -64,6 +64,8 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
    <div class="seg" id="pal"><button data-v="own">Своя</button><button data-v="analog">Соседние</button><button data-v="compl">Контраст</button><button data-v="triad">Триада</button></div>
    <div class="sl two"><span>Драма</span><input type="range" data-p="a1" min="-1" max="1" step="0.02" aria-label="Драма — Чисто"><span>Чисто</span></div>
    <div class="sl two"><span>Цвет</span><input type="range" data-p="a2" min="-1" max="1" step="0.02" aria-label="Цвет — Свет"><span>Свет</span></div></section>
+  <section><h2>Вид</h2><div class="seg" id="look" style="margin-top:0"><button data-v="soft">Мягкий</button><button data-v="glow">Свечение</button></div>
+   <p class="hint">«Мягкий» — прежний вид. «Свечение» — цвет как свет на тёмном фоне, мерцает под музыку.</p></section>
   <section><h2>Движение</h2><div id="sb"></div></section>
   <section><h2>Зерно</h2>
    <div class="sl"><span>Сила</span><input type="range" data-p="grain" min="0" max="4" step="0.05" aria-label="Сила зерна"><output></output></div>
@@ -81,8 +83,8 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
  </div>
 </div>
 <input type="file" id="fSong" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" hidden><input type="file" id="fLay" accept=".png,.svg,.webp,.jpg,.jpeg,image/*" multiple hidden><input type="file" id="fProj" accept=".molbert,.json,application/json" hidden>
-<script>window.STUDIO_V='2026.12.23-2009';window.PICTURE_V='20261223-2009-4c176b';window.STUDIO_TEST=true;</script>
-<script src="picture/20261223-2009-4c176b.js"></script>
+<script>window.STUDIO_V='2026.12.23-2225';window.PICTURE_V='20261223-2225-b6e71e';window.STUDIO_TEST=true;</script>
+<script src="picture/20261223-2225-b6e71e.js"></script>
 <script>"use strict";
 var Mp4Muxer = (() => {
   var __defProp = Object.defineProperty;
@@ -2140,6 +2142,7 @@ var SB=[['wave','Сила волны'],['speed','Скорость волны'],[
 SB.forEach(function(x){var d=document.createElement('label');d.className='sl';d.innerHTML='<span>'+x[1]+'</span><input type="range" min="0" max="1" step="0.01" data-s="'+x[0]+'"><output></output>';$('sb').appendChild(d);});
 function seg(id,get,set){all('#'+id+' button',function(b){b.onclick=function(){set(b.dataset.v);ui();};});seg.list.push([id,get]);}seg.list=[];
 seg('comp',function(){return PR.params.comp;},function(v){PR.params.comp=v;touch(true);tilesSoon();});
+seg('look',function(){return PR.params.look||'glow';},function(v){PR.params.look=v;touch(true);tilesSoon();});
 seg('pal',function(){return PR.params.pal;},function(v){PR.params.pal=v;touch(true);tilesSoon();});
 seg('size',function(){return String(PR.size);},function(v){PR.size=+v;saveSoon();});
 seg('what',function(){return PR.what;},function(v){PR.what=v;saveSoon();});
@@ -2149,6 +2152,7 @@ function span(){if(!song)return null;var D=song.dur,L=PR.what==='all'?D:Math.min
 var stripT=0;
 function ui(){var p=PR.params;all('[data-p]',function(i){i.value=p[i.dataset.p];var o=i.parentNode.querySelector('output');if(o)o.textContent=i.dataset.p==='grain'?Math.round(p.grain*100):p.gsize;});
   all('[data-s]',function(i){i.value=p.sb[i.dataset.s];i.parentNode.querySelector('output').textContent=Math.round(p.sb[i.dataset.s]*100);});
+  all('#sb [data-s]',function(i){if(['glow','flick','ramp'].indexOf(i.dataset.s)>=0)i.parentNode.style.display=(p.look||'glow')==='soft'?'none':'';});
   $('hue').value=p.hueOff;seg.list.forEach(function(s){all('#'+s[0]+' button',function(b){b.classList.toggle('on',b.dataset.v===s[1]());b.setAttribute('aria-pressed',b.dataset.v===s[1]());});});
   Array.prototype.forEach.call($('tiles').children,function(b,i){b.classList.toggle('on',i===p.i);});$('prev').disabled=!hist.length;
   $('fin').value=PR.fin;$('fout').value=PR.fout;$('go').disabled=!song||!!job;$('play').disabled=!song;whatHint();
