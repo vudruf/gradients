@@ -66,7 +66,7 @@ html,body{height:100%}
 .cats{display:flex;flex-wrap:wrap;gap:4px 10px}.cats em{font-style:normal;font-size:12px}
 .favgrid{display:flex;flex-wrap:wrap;gap:8px}.fav{border-radius:8px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:rgba(30,30,32,.96);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;white-space:nowrap}
-#toast.on{opacity:1}
+#toast.on{opacity:1}#toast.long{white-space:normal;width:min(300px,80vw);border-radius:18px;text-align:center;z-index:70}
 #recipe{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;flex-direction:column;background:#000;z-index:5;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 12px) max(calc(env(safe-area-inset-bottom) + 10px),calc(var(--gapB,0px) + 10px)) calc(env(safe-area-inset-left) + 12px)}
 #snd{position:fixed;left:0;right:0;top:0;height:var(--appH,100%);display:none;flex-direction:column;background:#000;z-index:5;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 12px) max(calc(env(safe-area-inset-bottom) + 10px),calc(var(--gapB,0px) + 10px)) calc(env(safe-area-inset-left) + 12px)}
 #snd.on{display:flex}body.wall #snd,body.wall #sFull{display:none!important}
@@ -2335,7 +2335,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.20-1818';
+var APP_VERSION='2026.12.26-0146';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -2749,7 +2749,7 @@ function liveState(t,dt){var B=liveBase(),e=LV.env,st={},sb=sbGet();for(var k in
 function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV.lr)return;
   if(now-LV.lastDraw<31&&!LV.rec)return;                    /* ~30 frames a second is plenty for slow light */
   var dt=LV.lastDraw?Math.min(0.1,(now-LV.lastDraw)/1000):0.033;LV.iv.push(now-LV.lastDraw);if(LV.iv.length>24)LV.iv.shift();LV.lastDraw=now;
-  liveListen(dt);var t=(now-LV.t0)/1000,st=liveState(t,dt);LV.lastSt=st;
+  liveListen(dt);if(LV.mic)liveMicMeter(dt);var t=(now-LV.t0)/1000,st=liveState(t,dt);LV.lastSt=st;
   var ff=LV.ff||wallFit(),pw,ph;
   if(LV.recSize){pw=LV.recSize[0];ph=LV.recSize[1];}else{pw=Math.max(2,Math.round(ff.w*LV.scale));ph=Math.max(2,Math.round(ff.h*LV.scale));}
   try{LV.lr.draw(st,pw,ph);}catch(e){}
@@ -2801,10 +2801,29 @@ function liveTrack(file){var ac=liveAC();liveMicOff();liveSynOff();
   LV.el.play().catch(function(){$('lvPlay').classList.add('wait');});liveLed();}
 /* the track icon pauses / resumes a loaded track; a long press loads another */
 function liveMicOn(){var ac=liveAC();if(LV.el&&!LV.el.paused)LV.el.pause();liveSynOff();
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lvMic').classList.add('deny');return;}
+  if(LV.micWait)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lvMic').classList.add('deny');liveSay('Этот браузер не даёт доступ к микрофону');return;}
+  /* Safari refuses (or silences) the microphone while the page's audio session is «playback»: switch it first, and back in liveMicOff */
+  LV.micWait=true;$('lvMic').classList.remove('deny');liveSession('play-and-record');
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(s){
-    LV.mic=s;LV.src=ac.createMediaStreamSource(s);LV.src.connect(LV.an);liveLed();}).catch(function(){$('lvMic').classList.add('deny');});}
-function liveMicOff(){if(!LV.mic)return;try{LV.src.disconnect();}catch(e){}LV.mic.getTracks().forEach(function(t){t.stop();});LV.mic=null;LV.src=null;liveLed();}
+    LV.micWait=false;if(LV.track||LV.syn){s.getTracks().forEach(function(t){t.stop();});liveSession('playback');return;}   /* something else was started meanwhile */
+    LV.mic=s;LV.src=ac.createMediaStreamSource(s);LV.src.connect(LV.an);
+    if(!LV.micSink){LV.micSink=ac.createGain();LV.micSink.gain.value=0;LV.micSink.connect(ac.destination);}LV.src.connect(LV.micSink);   /* a silent way out keeps the graph running */
+    if(ac.state!=='running')ac.resume();
+    /* a room is far quieter than a mastered track: start judging levels low, otherwise the picture stays still for half a minute */
+    LV.pk={l:-55,b:[-65,-65,-65]};LV.micT=0;LV.micHeard=false;LV.micTold=false;
+    s.getAudioTracks().forEach(function(t){t.onended=function(){if(LV.mic===s){liveMicOff();liveSay('Микрофон отключился. Нажми кнопку ещё раз');}};});
+    liveLed();}).catch(function(er){LV.micWait=false;liveMicOff();liveSession('playback');$('lvMic').classList.add('deny');var n=er&&er.name||'';
+      liveSay(n==='NotAllowedError'?'Нет доступа к микрофону. Разреши его для этого сайта в настройках Safari':n==='NotFoundError'?'Микрофон не найден':'Микрофон не включился: '+(n||'ошибка')+(er&&er.message?' ('+er.message+')':''));});}
+function liveMicOff(){if(!LV.mic)return;var s=LV.mic;LV.mic=null;try{LV.src.disconnect();}catch(e){}s.getTracks().forEach(function(t){t.stop();});LV.src=null;$('lvMic').style.boxShadow='';liveSession('playback');liveLed();}
+function liveSession(k){try{if(navigator.audioSession)navigator.audioSession.type=k;}catch(e){}}
+/* toast() is switched off in the wall apps (no text there); microphone trouble is the one thing said in words */
+function liveSay(m){var t=$('toast');t.textContent=m;t.classList.add('long','on');clearTimeout(LV.sayT);LV.sayT=setTimeout(function(){t.classList.remove('on');setTimeout(function(){if(!t.classList.contains('on'))t.classList.remove('long');},300);},6000);}
+/* the ring around the microphone button is the level it hears; exact digital silence for 3 s is reported in words */
+function liveMicMeter(dt){var s=0,i,db;for(i=0;i<LV.td.length;i++)s+=LV.td[i]*LV.td[i];db=20*Math.log10(Math.sqrt(s/LV.td.length)+1e-9);
+  var v=clamp((db+75)/55,0,1);LV.micV=(LV.micV||0)+(v-(LV.micV||0))*(v>(LV.micV||0)?0.6:0.15);$('lvMic').style.boxShadow='0 0 0 '+(LV.micV*12).toFixed(1)+'px rgba(255,255,255,.4)';
+  if(db>-110)LV.micHeard=true;LV.micT+=dt;
+  if(!LV.micHeard&&!LV.micTold&&LV.micT>3){LV.micTold=true;liveSay('Микрофон включён, но от него идёт тишина ('+LV.ac.state+')');}}
 
 /* --- the picture sounds: every colour is a voice. Hue → note on the circle of fifths (neighbouring colours are
    consonant, opposite ones a tritone, a colour triad a major-third chord), lightness → register, size → loudness;
