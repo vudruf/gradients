@@ -27,7 +27,7 @@ h2{font-size:13px;font-weight:600;margin:0 0 10px}
 .row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .hint{color:var(--dim);font-size:12.5px;margin:8px 0 0}.warn{color:#ffc27a}
 .test{background:#ffc27a;color:#101012;border-radius:5px;padding:2px 7px;margin-left:8px;font-size:12px}
-#tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#favs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}#favs:empty{display:none}#favs .fv{position:relative;padding:0;border:0;background:#000;border-radius:5px;overflow:hidden;cursor:pointer;aspect-ratio:16/9}#favs .fv img{width:100%;height:100%;object-fit:cover;display:block}#favs .fv span{position:absolute;left:4px;bottom:3px;font-size:10.5px;color:#fff;text-shadow:0 1px 2px #000}#favs .fv i{position:absolute;right:2px;top:0;font-style:normal;font-size:14px;color:#fff;padding:0 5px;text-shadow:0 1px 2px #000;opacity:.75}#favs .fv.on{box-shadow:0 0 0 2px var(--pan),0 0 0 4px var(--tx)}
 #tiles button{padding:0;border:0;background:#000;border-radius:5px;overflow:hidden;cursor:pointer;aspect-ratio:16/9;position:relative}
 #tiles canvas{width:100%;height:100%;display:block}#tiles button.on{box-shadow:0 0 0 2px var(--pan),0 0 0 4px var(--tx)}
 .seg{display:flex;background:#0f0f12;border:1px solid var(--line);border-radius:8px;padding:2px;margin-top:10px}
@@ -64,6 +64,8 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
    <div class="seg" id="pal"><button data-v="own">Своя</button><button data-v="analog">Соседние</button><button data-v="compl">Контраст</button><button data-v="triad">Триада</button></div>
    <div class="sl two"><span>Драма</span><input type="range" data-p="a1" min="-1" max="1" step="0.02" aria-label="Драма — Чисто"><span>Чисто</span></div>
    <div class="sl two"><span>Цвет</span><input type="range" data-p="a2" min="-1" max="1" step="0.02" aria-label="Цвет — Свет"><span>Свет</span></div></section>
+  <section><h2>Избранное</h2><div class="row" style="margin:0"><button class="b main" id="favAdd">★ Запомнить</button><button class="b" id="favExp">Выгрузить</button><button class="b" id="favImp">Загрузить</button></div>
+   <div id="favs"></div><p class="hint" id="favHint">Понравилось — нажми «Запомнить». Тап по миниатюре возвращает эти настройки, песня и оформление остаются. «Выгрузить» — файл, чтобы перенести избранное на другой компьютер.</p><input type="file" id="fFav" accept=".json" hidden></section>
   <section><h2>Вид</h2><div class="seg" id="look" style="margin-top:0"><button data-v="first">Первая</button><button data-v="light">Свет</button><button data-v="soft">Мягкий</button><button data-v="glow">Свечение</button></div>
    <div class="seg" id="auto"><button data-v="on">Под картинку</button><button data-v="off">Как задано</button></div>
    <p class="hint">«Под картинку» — сила цвета, пульса и точек подстраивается под цвета и пятна выбранной картинки. «Первая» — самые первые Живые: пятна плывут по кругу, без волны. «Свет» — чистый свет «Первой», но отзывчивый: пульс, вспышки, мерцание и цвет под музыку, без волны. «Мягкий» — волна. «Свечение» — цвет как свет на тёмном фоне, мерцает под музыку.</p></section>
@@ -84,7 +86,7 @@ body.drop #left{outline:2px dashed var(--dim);outline-offset:-8px}
  </div>
 </div>
 <input type="file" id="fSong" accept="audio/*,.wav,.mp3,.m4a,.flac,.aif,.aiff" hidden><input type="file" id="fLay" accept=".png,.svg,.webp,.jpg,.jpeg,image/*" multiple hidden><input type="file" id="fProj" accept=".molbert,.json,application/json" hidden>
-<script>window.STUDIO_V='2026.12.25-2347';window.PICTURE_V='20261225-2347-4019e8';window.STUDIO_TEST=true;</script>
+<script>window.STUDIO_V='2026.12.26-0134';window.PICTURE_V='20261225-2347-4019e8';window.STUDIO_TEST=true;</script>
 <script src="picture/20261225-2347-4019e8.js"></script>
 <script>"use strict";
 var Mp4Muxer = (() => {
@@ -2294,6 +2296,25 @@ window.addEventListener('beforeunload',function(e){if(job){e.preventDefault();e.
 window.addEventListener('resize',function(){peaks=null;drawWave();dirty=true;});
 
 /* --- start: go on from where it was left --- */
+/* --- Избранное (26.12): settings Rustam likes, kept in this browser with a thumbnail; a tap brings them back
+   (picture version and all settings of the picture; song, artwork and video settings stay). Exported as a file
+   to move them to another computer or channel. Later they are also the examples the Studio can learn from. --- */
+var FAVS=[],favOn='';var LOOKN={first:'Первая',light:'Свет',soft:'Мягкий',glow:'Свечение'};
+function favSave(){return idb('readwrite',function(s){s.put(JSON.stringify(FAVS),'favs');}).catch(function(){});}
+function favThumb(){var c=document.createElement('canvas');c.width=320;c.height=180;try{c.getContext('2d').drawImage(cv,0,0,320,180);}catch(e){}return c.toDataURL('image/jpeg',0.82);}
+function favUI(){var g=$('favs');g.innerHTML='';FAVS.forEach(function(f){var b=document.createElement('button');b.className='fv'+(f.id===favOn?' on':'');b.title=f.name;
+    b.innerHTML='<img alt=""><span></span><i title="Удалить">✕</i>';b.querySelector('img').src=f.thumb;b.querySelector('span').textContent=f.name;
+    b.onclick=function(e){if(e.target.tagName==='I'){if(confirm('Удалить «'+f.name+'» из избранного?')){FAVS=FAVS.filter(function(x){return x.id!==f.id;});favSave();favUI();}return;}favApply(f);};g.appendChild(b);});
+  $('favExp').disabled=!FAVS.length;}
+async function favApply(f){if(job)return;if(!/^[\w-]+$/.test(f.picture))return;await loadPicture(f.picture);var ch=PR.picture!==f.picture;PR.picture=f.picture;PR.params=JSON.parse(JSON.stringify(f.params));
+  if(ch){mountPicture();if(song)song.feat=PV.listen(song.mono,song.sampleRate);}favOn=f.id;ui();touch(true);tilesSoon();favUI();}
+$('favAdd').onclick=function(){if(!PR||!PR.params)return;var d=new Date(),p2=function(n){return (n<10?'0':'')+n;},n=(LOOKN[PR.params.look]||'')+' · '+p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+  var f={id:'f'+d.getTime().toString(36),t:d.getTime(),name:n,picture:PR.picture,params:JSON.parse(JSON.stringify(PR.params)),thumb:favThumb()};FAVS.unshift(f);favOn=f.id;favSave();favUI();};
+$('favExp').onclick=function(){var b=new Blob([JSON.stringify({app:'molbert-favs',v:1,favs:FAVS})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Избранное Мольберт.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);};
+$('favImp').onclick=function(){$('fFav').click();};
+$('fFav').onchange=async function(){var fl=this.files[0];this.value='';if(!fl)return;try{var o=JSON.parse(await fl.text());if(o.app!=='molbert-favs'||!Array.isArray(o.favs))throw 0;var have={},n=0;FAVS.forEach(function(x){have[x.id]=1;});
+    o.favs.forEach(function(x){if(x&&x.id&&!have[x.id]&&/^[\w-]+$/.test(x.picture)&&x.params&&/^data:image\/jpeg/.test(x.thumb||'')){FAVS.push(x);n++;}});FAVS.sort(function(a,b){return b.t-a.t;});favSave();favUI();msg('Добавлено в избранное: '+n+'.');}catch(e){msg('Это не файл избранного Студии.',true);}};
+idb('readonly',function(s){return s.get('favs');}).then(function(j){try{FAVS=JSON.parse(j||'[]')||[];}catch(e){FAVS=[];}favUI();}).catch(function(){favUI();});
 (async function(){PR=newProject();mountPicture();led();layUI();ui();tilesSoon();
   try{var j=await idb('readonly',function(s){return s.get('project');});if(j)await setProject(JSON.parse(j));var f=await idb('readonly',function(s){return s.get('song');});if(f){savedSong=f;await loadSong(f,true);}}catch(e){}
   window.STUDIO={loadSong:loadSong,addLayer:addLayer,project:function(){return PR;},song:function(){return song;},picture:function(){return PV;},ready:true};
