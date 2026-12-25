@@ -2335,7 +2335,7 @@ function ghPull(){
 }
 
 /* --- version & self-update (home-screen version): compare with version.json on the site, reload when newer --- */
-var APP_VERSION='2026.12.26-0146';
+var APP_VERSION='2026.12.26-0154';
 function verLabel(v){var m=/^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(v||'');return m?(m[3]+'.'+m[2]+' '+m[4]+':'+m[5]):v;}
 function checkUpdate(){
   if(inArtifact())return;
@@ -2637,7 +2637,8 @@ function liveStart(){
 }
 function liveWake(){try{if(navigator.wakeLock&&!document.hidden)navigator.wakeLock.request('screen').then(function(l){LV.wl=l;}).catch(function(){});}catch(e){}}
 /* the controls fade away after a few quiet seconds; a touch brings them back (that first tap only shows them) */
-function liveTouch(){LV.wasHidden=document.body.classList.contains('lvHide');document.body.classList.remove('lvHide');liveUiTimer();if(!LV.wl)liveWake();}
+function liveTouch(){LV.wasHidden=document.body.classList.contains('lvHide');document.body.classList.remove('lvHide');liveUiTimer();if(!LV.wl)liveWake();
+  if(LV.mic&&LV.ac&&LV.ac.state!=='running')LV.ac.resume();}
 function liveUiTimer(){clearTimeout(LV.uiT);LV.uiT=setTimeout(function(){document.body.classList.add('lvHide');},7000);}
 
 /* --- the picture of this moment: the chosen variant, pushed by the sound, then breathing --- */
@@ -2762,7 +2763,7 @@ function liveFrame(now){requestAnimationFrame(liveFrame);if(document.hidden||!LV
 
 /* --- listening: one analyser, fed by the track or by the microphone --- */
 function liveAC(){if(!LV.ac){var C=window.AudioContext||window.webkitAudioContext;LV.ac=new C();
-    try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}   /* play even with the silent switch on */
+    if(!LV.mic&&!LV.micWait)liveSession('playback');   /* play even with the silent switch on; never while the microphone is asked for: that stops other apps' music */
     LV.an=LV.ac.createAnalyser();LV.an.fftSize=2048;LV.an.smoothingTimeConstant=0.55;
     LV.fd=new Float32Array(LV.an.frequencyBinCount);LV.td=new Float32Array(LV.an.fftSize);}
   if(LV.ac.state!=='running')LV.ac.resume();return LV.ac;}
@@ -2800,19 +2801,21 @@ function liveTrack(file){var ac=liveAC();liveMicOff();liveSynOff();
   /* iOS may refuse to start sound outside a tap: then ▶ pulses and one tap on it starts the track */
   LV.el.play().catch(function(){$('lvPlay').classList.add('wait');});liveLed();}
 /* the track icon pauses / resumes a loaded track; a long press loads another */
-function liveMicOn(){var ac=liveAC();if(LV.el&&!LV.el.paused)LV.el.pause();liveSynOff();
+function liveMicOn(){if(LV.el&&!LV.el.paused)LV.el.pause();liveSynOff();
   if(LV.micWait)return;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lvMic').classList.add('deny');liveSay('Этот браузер не даёт доступ к микрофону');return;}
   /* Safari refuses (or silences) the microphone while the page's audio session is «playback»: switch it first, and back in liveMicOff */
   LV.micWait=true;$('lvMic').classList.remove('deny');liveSession('play-and-record');
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(s){
     LV.micWait=false;if(LV.track||LV.syn){s.getTracks().forEach(function(t){t.stop();});liveSession('playback');return;}   /* something else was started meanwhile */
-    LV.mic=s;LV.src=ac.createMediaStreamSource(s);LV.src.connect(LV.an);
+    LV.mic=s;var ac=liveAC();LV.src=ac.createMediaStreamSource(s);   /* sound starts only after the microphone is given */
+    LV.src.connect(LV.an);
     if(!LV.micSink){LV.micSink=ac.createGain();LV.micSink.gain.value=0;LV.micSink.connect(ac.destination);}LV.src.connect(LV.micSink);   /* a silent way out keeps the graph running */
     if(ac.state!=='running')ac.resume();
     /* a room is far quieter than a mastered track: start judging levels low, otherwise the picture stays still for half a minute */
     LV.pk={l:-55,b:[-65,-65,-65]};LV.micT=0;LV.micHeard=false;LV.micTold=false;
-    s.getAudioTracks().forEach(function(t){t.onended=function(){if(LV.mic===s){liveMicOff();liveSay('Микрофон отключился. Нажми кнопку ещё раз');}};});
+    s.getAudioTracks().forEach(function(t){t.onended=function(){if(LV.mic===s){liveMicOff();liveSay('Микрофон отключился. Нажми кнопку ещё раз');}};
+      t.onmute=function(){setTimeout(function(){if(LV.mic===s&&t.muted)liveSay('iOS заглушила микрофон: звук занят другим приложением');},1000);};});
     liveLed();}).catch(function(er){LV.micWait=false;liveMicOff();liveSession('playback');$('lvMic').classList.add('deny');var n=er&&er.name||'';
       liveSay(n==='NotAllowedError'?'Нет доступа к микрофону. Разреши его для этого сайта в настройках Safari':n==='NotFoundError'?'Микрофон не найден':'Микрофон не включился: '+(n||'ошибка')+(er&&er.message?' ('+er.message+')':''));});}
 function liveMicOff(){if(!LV.mic)return;var s=LV.mic;LV.mic=null;try{LV.src.disconnect();}catch(e){}s.getTracks().forEach(function(t){t.stop();});LV.src=null;$('lvMic').style.boxShadow='';liveSession('playback');liveLed();}
